@@ -188,31 +188,48 @@ wss.on('connection', (client, req) => {
   // العربي مدعوم على nova-3 فقط
   const dgUrl = 'wss://api.deepgram.com/v1/listen?'
     + 'model=nova-3&language=ar&interim_results=true'
-    + '&smart_format=true&punctuate=true'
+    + '&smart_format=true&punctuate=true&diarize=true'   // diarize = تفريق المتكلمين
     + '&endpointing=800&utterance_end_ms=1200&no_delay=true'   // تدفّق متواصل بدون تقطيع
     + '&encoding=linear16&sample_rate=16000&channels=1';
   const dg = new WebSocket(dgUrl, { headers: { Authorization: 'Token ' + key } });
 
   let dgOpen = false;
   const queue = [];
+  // كل 8 ثوانٍ نرسل نبضة إبقاء حتى لا يغلق Deepgram الاتصال عند الصمت
+  const keepAlive = setInterval(() => {
+    if (dgOpen && dg.readyState === 1) dg.send(JSON.stringify({ type: 'KeepAlive' }));
+  }, 8000);
   dg.on('open', () => { dgOpen = true; queue.forEach(b => dg.send(b)); queue.length = 0; });
   dg.on('message', (data) => {
     try {
       const msg = JSON.parse(data.toString());
       const alt = msg.channel?.alternatives?.[0];
       if (alt && alt.transcript) {
-        client.send(JSON.stringify({ text: alt.transcript, final: msg.is_final === true }));
+        // نبني النص مع رقم المتحدث لو توفّر
+        let out = alt.transcript;
+        const words = alt.words || [];
+        if (words.length && words[0].speaker !== undefined) {
+          // نجمّع الكلمات حسب المتحدث
+          let parts = [], cur = words[0].speaker, buf = [];
+          for (const w of words) {
+            if (w.speaker !== cur) { parts.push({ s: cur, t: buf.join(' ') }); buf = []; cur = w.speaker; }
+            buf.push(w.punctuated_word || w.word);
+          }
+          parts.push({ s: cur, t: buf.join(' ') });
+          out = parts.map(p => `🗣️ متحدث ${p.s + 1}: ${p.t}`).join('\n');
+        }
+        client.send(JSON.stringify({ text: out, final: msg.is_final === true }));
       }
     } catch {}
   });
-  dg.on('error', (e) => { console.error('Deepgram error:', e.message); try { client.send(JSON.stringify({ error: 'انقطع محرك التفريغ' })); } catch {} });
-  dg.on('close', (code, reason) => { console.error('Deepgram closed:', code, reason.toString()); try { client.close(); } catch {} });
+  dg.on('error', (e) => { console.error('Deepgram error:', e.message); clearInterval(keepAlive); try { client.send(JSON.stringify({ error: 'انقطع محرك التفريغ' })); } catch {} });
+  dg.on('close', (code, reason) => { console.error('Deepgram closed:', code, reason.toString()); clearInterval(keepAlive); try { client.close(); } catch {} });
 
   // صوت من المتصفح -> Deepgram
   client.on('message', (chunk) => {
     if (dgOpen) dg.send(chunk); else queue.push(chunk);
   });
-  client.on('close', () => { try { dg.close(); } catch {} });
+  client.on('close', () => { clearInterval(keepAlive); try { dg.close(); } catch {} });
 });
 
 server.listen(PORT, () => console.log(`✅ سمع يعمل على المنفذ ${PORT}`));

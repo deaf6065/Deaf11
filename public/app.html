@@ -15,7 +15,7 @@
   header a { color:var(--muted); font-size:13px; text-decoration:none; }
   #sub { font-size:12px; color:var(--muted); }
   #captions { flex:1; overflow-y:auto; padding:20px; }
-  #captions .flow { font-size:32px; line-height:1.9; font-weight:600; letter-spacing:.3px; }
+  #captions .flow { font-size:30px; line-height:1.9; font-weight:600; letter-spacing:.3px; white-space:pre-wrap; }
   footer { padding:20px; display:grid; place-items:center; gap:10px; border-top:1px solid #222a44; }
   #mic { width:84px; height:84px; border-radius:50%; border:0; background:var(--accent); color:#fff; font-size:34px; }
   #mic.rec { background:var(--rec); animation:pulse 1.2s infinite; }
@@ -145,16 +145,16 @@ function render(interim){
   cap.innerHTML='';
   const p=document.createElement('div');
   p.className='flow';
-  p.textContent = finalText + (interim ? ' '+interim : '');
+  p.textContent = finalText + (interim ? (finalText?'\n':'')+interim : '');
   cap.appendChild(p);
   cap.scrollTop=cap.scrollHeight;
 }
 function showText(t, final){
   if(!t) return;
   if(final){
-    finalText = (finalText + ' ' + t).trim();
-    // لا نخلي النص يطول بلا حدود — نبقي آخر ~600 حرف
-    if(finalText.length>600) finalText=finalText.slice(-600);
+    finalText = (finalText + '\n' + t).trim();
+    // لا نخلي النص يطول بلا حدود — نبقي آخر ~1200 حرف
+    if(finalText.length>1200) finalText=finalText.slice(-1200);
     render('');
   } else {
     render(t);       // النص المؤقت يظهر فوراً وأنت تتكلم
