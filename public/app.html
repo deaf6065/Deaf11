@@ -78,8 +78,8 @@ async function redeem(){
   await checkSub();
 }
 
-// ===== بث مباشر عبر WebSocket (نص لحظي) =====
-let recording=false, media, ws, stream;
+// ===== بث مباشر عبر WebSocket — صوت خام PCM 16kHz (نص لحظي) =====
+let recording=false, ws, stream, audioCtx, srcNode, procNode;
 const cap=document.getElementById('captions');
 let interimEl=null;        // سطر مؤقت يتحدّث أثناء الكلام
 
@@ -87,19 +87,35 @@ async function toggle(){
   if(recording){ stop(); return; }
   if(!(await checkSub())) return;
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
   }catch(e){ alert('ما قدرنا نفتح المايك: '+e.message); return; }
 
-  // افتح قناة البث للسيرفر
   const proto = location.protocol==='https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}/stream?token=${encodeURIComponent(token)}`);
   ws.binaryType='arraybuffer';
 
   ws.onopen=()=>{
-    const mime=pickMime();
-    media=new MediaRecorder(stream,{mimeType:mime});
-    media.ondataavailable=e=>{ if(e.data.size && ws.readyState===1) e.data.arrayBuffer().then(b=>ws.send(b)); };
-    media.start(250);   // يرسل كل ربع ثانية = بث شبه لحظي
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    srcNode=audioCtx.createMediaStreamSource(stream);
+    procNode=audioCtx.createScriptProcessor(4096,1,1);
+    const inRate=audioCtx.sampleRate;      // عادة 44100 أو 48000
+    const outRate=16000;
+    procNode.onaudioprocess=(e)=>{
+      if(ws.readyState!==1) return;
+      const input=e.inputBuffer.getChannelData(0);
+      // تقليل معدل العينات إلى 16000 وتحويل إلى 16-bit PCM
+      const ratio=inRate/outRate;
+      const outLen=Math.floor(input.length/ratio);
+      const pcm=new Int16Array(outLen);
+      for(let i=0;i<outLen;i++){
+        const s=input[Math.floor(i*ratio)];
+        const v=Math.max(-1,Math.min(1,s));
+        pcm[i]=v<0 ? v*0x8000 : v*0x7FFF;
+      }
+      ws.send(pcm.buffer);
+    };
+    srcNode.connect(procNode);
+    procNode.connect(audioCtx.destination);
     recording=true;
     document.getElementById('mic').classList.add('rec');
     document.getElementById('hint').textContent='يستمع… اضغط للإيقاف';
@@ -113,14 +129,10 @@ async function toggle(){
   ws.onerror=()=>{ addLine('⚠️ انقطع الاتصال'); };
   ws.onclose=()=>{ if(recording) stop(); };
 }
-function pickMime(){
-  for(const m of ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'])
-    if(MediaRecorder.isTypeSupported(m)) return m;
-  return '';
-}
 function stop(){
   recording=false;
-  if(media&&media.state!=='inactive') media.stop();
+  try{ procNode&&procNode.disconnect(); srcNode&&srcNode.disconnect(); }catch{}
+  if(audioCtx&&audioCtx.state!=='closed') audioCtx.close();
   stream?.getTracks().forEach(t=>t.stop());
   if(ws&&ws.readyState===1) ws.close();
   if(interimEl){ interimEl.classList.remove('interim'); interimEl=null; }

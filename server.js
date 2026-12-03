@@ -184,10 +184,11 @@ wss.on('connection', (client, req) => {
     return client.close();
   }
 
-  // اتصال بـ Deepgram للبث المباشر بالعربي
+  // اتصال بـ Deepgram للبث المباشر بالعربي — صوت خام PCM 16kHz
   const dgUrl = 'wss://api.deepgram.com/v1/listen?'
     + 'model=nova-2&language=ar&interim_results=true'
-    + '&smart_format=true&punctuate=true&encoding=opus';
+    + '&smart_format=true&punctuate=true'
+    + '&encoding=linear16&sample_rate=16000&channels=1';
   const dg = new WebSocket(dgUrl, { headers: { Authorization: 'Token ' + key } });
 
   let dgOpen = false;
@@ -202,8 +203,8 @@ wss.on('connection', (client, req) => {
       }
     } catch {}
   });
-  dg.on('error', () => { try { client.send(JSON.stringify({ error: 'انقطع محرك التفريغ' })); } catch {} });
-  dg.on('close', () => { try { client.close(); } catch {} });
+  dg.on('error', (e) => { console.error('Deepgram error:', e.message); try { client.send(JSON.stringify({ error: 'انقطع محرك التفريغ' })); } catch {} });
+  dg.on('close', (code, reason) => { console.error('Deepgram closed:', code, reason.toString()); try { client.close(); } catch {} });
 
   // صوت من المتصفح -> Deepgram
   client.on('message', (chunk) => {
