@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>سمع — لوحة الأدمن</title>
+<style>
+  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --ok:#22c55e; --del:#ef4444; --text:#e8ecf5; --muted:#8a93a8; }
+  * { box-sizing:border-box; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
+  body { margin:0; background:var(--bg); color:var(--text); padding:16px; }
+  header { display:flex; justify-content:space-between; align-items:center; margin-bottom:18px; }
+  header h1 { font-size:22px; margin:0; }
+  header a { color:var(--muted); font-size:13px; text-decoration:none; }
+  .card { background:var(--card); border:1px solid #222a44; border-radius:16px; padding:18px; margin-bottom:16px; }
+  .card h2 { font-size:16px; margin:0 0 14px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  input { flex:1; min-width:120px; padding:11px; border-radius:10px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:15px; }
+  button { padding:11px 16px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; }
+  button.ok { background:var(--ok); } button.del { background:var(--del); padding:6px 12px; font-size:13px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th,td { text-align:right; padding:9px 6px; border-bottom:1px solid #222a44; }
+  th { color:var(--muted); font-weight:500; }
+  .badge { padding:2px 9px; border-radius:20px; font-size:12px; }
+  .on { background:#14321f; color:#4ade80; } .off { background:#331414; color:#f87171; }
+  .codebox { background:#0e1424; border:1px solid #2a3252; border-radius:10px; padding:10px; margin-top:10px; font-family:monospace; font-size:13px; max-height:160px; overflow:auto; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+  <header>
+    <h1>⚙️ لوحة سمع</h1>
+    <a onclick="localStorage.clear();location.href='/'">خروج</a>
+  </header>
+
+  <div class="card">
+    <h2>➕ إضافة مستخدم</h2>
+    <div class="row">
+      <input id="nu" placeholder="اسم المستخدم" autocapitalize="off">
+      <input id="np" placeholder="كلمة المرور">
+      <input id="nd" type="number" placeholder="أيام الاشتراك" style="max-width:130px">
+      <button class="ok" onclick="addUser()">إضافة</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🎟️ توليد أكواد اشتراك</h2>
+    <div class="row">
+      <input id="cc" type="number" value="5" placeholder="العدد" style="max-width:110px">
+      <input id="cd" type="number" value="30" placeholder="مدة الكود (أيام)" style="max-width:150px">
+      <button onclick="genCodes()">توليد</button>
+    </div>
+    <div id="codeOut" class="codebox" style="display:none"></div>
+  </div>
+
+  <div class="card">
+    <h2>👥 المستخدمون</h2>
+    <table><thead><tr><th>#</th><th>المستخدم</th><th>النوع</th><th>الاشتراك</th><th></th></tr></thead>
+    <tbody id="users"></tbody></table>
+  </div>
+
+<script>
+const token=localStorage.getItem('token');
+if(!token||localStorage.getItem('role')!=='admin') location.href='/';
+const H={'Authorization':'Bearer '+token,'Content-Type':'application/json'};
+
+async function load(){
+  const r=await fetch('/api/admin/users',{headers:H});
+  if(r.status!==200){ localStorage.clear(); location.href='/'; return; }
+  const users=await r.json();
+  document.getElementById('users').innerHTML=users.map(u=>{
+    const exp=u.expires?new Date(u.expires).toLocaleDateString('ar'):(u.role==='admin'?'—':'لا يوجد');
+    const b=u.active?'<span class="badge on">ساري</span>':'<span class="badge off">منتهي</span>';
+    const del=u.role==='admin'?'':`<button class="del" onclick="delUser(${u.id})">حذف</button>`;
+    return `<tr><td>${u.id}</td><td>${u.username}</td><td>${u.role}</td><td>${b} ${exp}</td><td>${del}</td></tr>`;
+  }).join('');
+}
+async function addUser(){
+  const body={username:nu.value.trim(),password:np.value,days:parseInt(nd.value)||0};
+  const r=await fetch('/api/admin/users',{method:'POST',headers:H,body:JSON.stringify(body)});
+  const d=await r.json();
+  if(!r.ok){ alert(d.error); return; }
+  nu.value=np.value=nd.value=''; load();
+}
+async function delUser(id){
+  if(!confirm('حذف المستخدم؟')) return;
+  await fetch('/api/admin/users/'+id,{method:'DELETE',headers:H}); load();
+}
+async function genCodes(){
+  const r=await fetch('/api/admin/codes',{method:'POST',headers:H,
+    body:JSON.stringify({count:parseInt(cc.value)||1,days:parseInt(cd.value)||30})});
+  const d=await r.json();
+  const box=document.getElementById('codeOut');
+  box.style.display='block'; box.textContent=d.codes.join('\n');
+}
+load();
+</script>
+</body>
+</html>
