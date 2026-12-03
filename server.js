@@ -185,8 +185,9 @@ wss.on('connection', (client, req) => {
   }
 
   // اتصال بـ Deepgram للبث المباشر بالعربي — صوت خام PCM 16kHz
+  // العربي مدعوم على nova-3 فقط
   const dgUrl = 'wss://api.deepgram.com/v1/listen?'
-    + 'model=nova-2&language=ar&interim_results=true'
+    + 'model=nova-3&language=ar&interim_results=true'
     + '&smart_format=true&punctuate=true'
     + '&encoding=linear16&sample_rate=16000&channels=1';
   const dg = new WebSocket(dgUrl, { headers: { Authorization: 'Token ' + key } });
