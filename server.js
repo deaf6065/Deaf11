@@ -5,6 +5,8 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import crypto from 'crypto';
+import http from 'http';
+import { WebSocketServer, WebSocket } from 'ws';
 import db from './db.js';
 
 const app = express();
@@ -156,4 +158,58 @@ app.get('/api/admin/codes', auth, adminOnly, (req, res) => {
   res.json(db.prepare('SELECT * FROM codes ORDER BY id DESC LIMIT 200').all());
 });
 
-app.listen(PORT, () => console.log(`✅ سمع يعمل على المنفذ ${PORT}`));
+// ================= البث المباشر عبر Deepgram =================
+// العميل يفتح WebSocket على /stream?token=... ، نتحقق من الاشتراك،
+// ثم نمرّر الصوت إلى Deepgram ونرجّع النص لحظياً.
+const server = http.createServer(app);
+const wss = new WebSocketServer({ server, path: '/stream' });
+
+wss.on('connection', (client, req) => {
+  // تحقّق من الجلسة والاشتراك
+  let user;
+  try {
+    const url = new URL(req.url, 'http://x');
+    user = jwt.verify(url.searchParams.get('token') || '', SECRET);
+  } catch {
+    client.send(JSON.stringify({ error: 'الجلسة منتهية' }));
+    return client.close();
+  }
+  if (!activeSub(user.username)) {
+    client.send(JSON.stringify({ error: 'اشتراكك منتهي' }));
+    return client.close();
+  }
+  const key = process.env.DEEPGRAM_API_KEY;
+  if (!key) {
+    client.send(JSON.stringify({ error: 'محرك التفريغ غير مفعّل (أضف DEEPGRAM_API_KEY).' }));
+    return client.close();
+  }
+
+  // اتصال بـ Deepgram للبث المباشر بالعربي
+  const dgUrl = 'wss://api.deepgram.com/v1/listen?'
+    + 'model=nova-2&language=ar&interim_results=true'
+    + '&smart_format=true&punctuate=true&encoding=opus';
+  const dg = new WebSocket(dgUrl, { headers: { Authorization: 'Token ' + key } });
+
+  let dgOpen = false;
+  const queue = [];
+  dg.on('open', () => { dgOpen = true; queue.forEach(b => dg.send(b)); queue.length = 0; });
+  dg.on('message', (data) => {
+    try {
+      const msg = JSON.parse(data.toString());
+      const alt = msg.channel?.alternatives?.[0];
+      if (alt && alt.transcript) {
+        client.send(JSON.stringify({ text: alt.transcript, final: msg.is_final === true }));
+      }
+    } catch {}
+  });
+  dg.on('error', () => { try { client.send(JSON.stringify({ error: 'انقطع محرك التفريغ' })); } catch {} });
+  dg.on('close', () => { try { client.close(); } catch {} });
+
+  // صوت من المتصفح -> Deepgram
+  client.on('message', (chunk) => {
+    if (dgOpen) dg.send(chunk); else queue.push(chunk);
+  });
+  client.on('close', () => { try { dg.close(); } catch {} });
+});
+
+server.listen(PORT, () => console.log(`✅ سمع يعمل على المنفذ ${PORT}`));

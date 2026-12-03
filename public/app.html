@@ -78,60 +78,71 @@ async function redeem(){
   await checkSub();
 }
 
-// ===== تسجيل الصوت وإرساله للتفريغ =====
-let recording=false, media, chunks=[], timer;
+// ===== بث مباشر عبر WebSocket (نص لحظي) =====
+let recording=false, media, ws, stream;
 const cap=document.getElementById('captions');
+let interimEl=null;        // سطر مؤقت يتحدّث أثناء الكلام
 
 async function toggle(){
   if(recording){ stop(); return; }
   if(!(await checkSub())) return;
   try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    media=new MediaRecorder(stream,{mimeType:pickMime()});
-    chunks=[];
-    media.ondataavailable=e=>{ if(e.data.size) chunks.push(e.data); };
-    media.onstop=async()=>{
-      const blob=new Blob(chunks,{type:media.mimeType}); chunks=[];
-      if(blob.size>1200) await send(blob);
-      if(recording) startChunk();   // يكمّل تلقائي
-    };
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){ alert('ما قدرنا نفتح المايك: '+e.message); return; }
+
+  // افتح قناة البث للسيرفر
+  const proto = location.protocol==='https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/stream?token=${encodeURIComponent(token)}`);
+  ws.binaryType='arraybuffer';
+
+  ws.onopen=()=>{
+    const mime=pickMime();
+    media=new MediaRecorder(stream,{mimeType:mime});
+    media.ondataavailable=e=>{ if(e.data.size && ws.readyState===1) e.data.arrayBuffer().then(b=>ws.send(b)); };
+    media.start(250);   // يرسل كل ربع ثانية = بث شبه لحظي
     recording=true;
     document.getElementById('mic').classList.add('rec');
     document.getElementById('hint').textContent='يستمع… اضغط للإيقاف';
     document.getElementById('first')?.remove();
-    startChunk();
-  }catch(e){ alert('ما قدرنا نفتح المايك: '+e.message); }
+  };
+  ws.onmessage=(ev)=>{
+    let d; try{ d=JSON.parse(ev.data); }catch{ return; }
+    if(d.error){ addLine('⚠️ '+d.error); stop(); if(d.error.includes('اشتراك')) checkSub(); return; }
+    if(d.text!==undefined) showText(d.text, d.final);
+  };
+  ws.onerror=()=>{ addLine('⚠️ انقطع الاتصال'); };
+  ws.onclose=()=>{ if(recording) stop(); };
 }
 function pickMime(){
-  for(const m of ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/aac'])
+  for(const m of ['audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'])
     if(MediaRecorder.isTypeSupported(m)) return m;
   return '';
 }
-function startChunk(){
-  media.start();
-  timer=setTimeout(()=>{ if(media.state==='recording') media.stop(); }, 4000); // كل 4 ثوانٍ
-}
 function stop(){
-  recording=false; clearTimeout(timer);
-  if(media&&media.state==='recording') media.stop();
-  media?.stream.getTracks().forEach(t=>t.stop());
+  recording=false;
+  if(media&&media.state!=='inactive') media.stop();
+  stream?.getTracks().forEach(t=>t.stop());
+  if(ws&&ws.readyState===1) ws.close();
+  if(interimEl){ interimEl.classList.remove('interim'); interimEl=null; }
   document.getElementById('mic').classList.remove('rec');
   document.getElementById('hint').textContent='اضغط للبدء';
 }
-async function send(blob){
-  const fd=new FormData(); fd.append('audio',blob,'a.webm');
-  try{
-    const r=await fetch('/api/transcribe',{method:'POST',headers:H,body:fd});
-    const d=await r.json();
-    if(r.status===402){ stop(); checkSub(); return; }
-    if(!r.ok){ addLine('⚠️ '+(d.error||'خطأ')); return; }
-    if(d.text && d.text.trim()) addLine(d.text.trim());
-  }catch(e){ addLine('⚠️ انقطع الاتصال'); }
+// نص مؤقت (interim) يتحدّث مكانه، وعند final يثبت وينزل سطر جديد
+function showText(t, final){
+  if(!t) return;
+  if(!interimEl){
+    cap.querySelectorAll('.line').forEach(l=>l.classList.remove('last'));
+    interimEl=document.createElement('div');
+    interimEl.className='line last interim';
+    cap.appendChild(interimEl);
+  }
+  interimEl.textContent=t;
+  cap.scrollTop=cap.scrollHeight;
+  if(final){ interimEl.classList.remove('interim'); interimEl=null; }
 }
 function addLine(t){
-  cap.querySelectorAll('.line').forEach(l=>l.classList.remove('last'));
   const div=document.createElement('div');
-  div.className='line last'; div.textContent=t;
+  div.className='line'; div.textContent=t;
   cap.appendChild(div); cap.scrollTop=cap.scrollHeight;
 }
 checkSub();
