@@ -97,7 +97,7 @@ async function toggle(){
   ws.onopen=()=>{
     audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     srcNode=audioCtx.createMediaStreamSource(stream);
-    procNode=audioCtx.createScriptProcessor(4096,1,1);
+    procNode=audioCtx.createScriptProcessor(2048,1,1);  // حزمة أصغر = إرسال أسرع
     const inRate=audioCtx.sampleRate;      // عادة 44100 أو 48000
     const outRate=16000;
     procNode.onaudioprocess=(e)=>{

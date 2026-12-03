@@ -189,6 +189,7 @@ wss.on('connection', (client, req) => {
   const dgUrl = 'wss://api.deepgram.com/v1/listen?'
     + 'model=nova-3&language=ar&interim_results=true'
     + '&smart_format=true&punctuate=true'
+    + '&endpointing=300&utterance_end_ms=1000'   // يثبّت الجمل أسرع
     + '&encoding=linear16&sample_rate=16000&channels=1';
   const dg = new WebSocket(dgUrl, { headers: { Authorization: 'Token ' + key } });
 
