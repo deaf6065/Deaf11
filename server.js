@@ -353,6 +353,42 @@ app.get('/api/packages', auth, (req, res) => {
 app.get('/api/public/packages', (req, res) => {
   res.json({ packages: pkgsGet().map(p => ({ id: p.id, price: p.price, months: p.months, label: p.label, url: p.url || '' })) });
 });
+
+// ================= تحويل نص إلى صوت (MP3) — محرك Google المجاني =================
+// نقسّم النص لمقاطع قصيرة (حد Google ~200 حرف) ونجمّع ملفات MP3
+function ttsChunks(text, max) {
+  const words = text.split(/\s+/).filter(Boolean);
+  const out = []; let cur = '';
+  for (const w of words) {
+    if ((cur + ' ' + w).trim().length > max) { if (cur) out.push(cur.trim()); cur = w.slice(0, max); }
+    else cur = (cur ? cur + ' ' : '') + w;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out.length ? out : [text.slice(0, max)];
+}
+app.get('/api/tts', auth, async (req, res) => {
+  const text = (req.query.text || '').toString().trim().slice(0, 800);   // سقف للطول
+  if (!text) return res.status(400).json({ error: 'لا يوجد نص' });
+  const chunks = ttsChunks(text, 180);
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  try {
+    const buffers = [];
+    for (const c of chunks) {
+      const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=' + encodeURIComponent(c);
+      const r = await fetch(url, { headers: { 'User-Agent': UA, 'Referer': 'https://translate.google.com/' } });
+      if (!r.ok) throw new Error('tts status ' + r.status);
+      buffers.push(Buffer.from(await r.arrayBuffer()));
+    }
+    const out = Buffer.concat(buffers);
+    if (!out.length) throw new Error('empty');
+    res.set('Content-Type', 'audio/mpeg');
+    res.set('Content-Disposition', 'inline; filename="samea.mp3"');
+    res.send(out);
+  } catch (e) {
+    console.error('TTS error:', e.message);
+    res.status(502).json({ error: 'تعذّر تحويل النص إلى صوت' });
+  }
+});
 // للأدمن: نفس البيانات للتحرير
 app.get('/api/admin/packages', auth, adminOnly, (req, res) => {
   res.json({ packages: pkgsGet() });
