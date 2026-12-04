@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>سمع — تكلم</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --ok:#22c55e; --text:#e8ecf5; --muted:#8a93a8; }
+  * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
+  body { height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); }
+  header { padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222a44; }
+  header b { font-size:17px; }
+  header a { color:var(--muted); font-size:13px; text-decoration:none; margin-left:14px; }
+  .wrap { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:16px; }
+  textarea { width:100%; min-height:130px; padding:16px; border-radius:16px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:24px; font-weight:600; line-height:1.6; resize:vertical; }
+  .quick { display:flex; gap:8px; flex-wrap:wrap; }
+  .quick button { padding:8px 14px; border:1px solid #2a3252; border-radius:20px; background:transparent; color:var(--text); font-size:14px; }
+  .block { background:var(--card); border:1px solid #222a44; border-radius:16px; padding:16px; }
+  .block .lbl { font-size:14px; color:var(--muted); margin-bottom:10px; }
+  .seg { display:flex; gap:10px; }
+  .seg button { flex:1; padding:14px; border-radius:12px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:16px; font-weight:700; }
+  .seg button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .speed { display:flex; align-items:center; gap:12px; }
+  .speed input { flex:1; accent-color:var(--accent); height:6px; }
+  .speed span { font-size:22px; }
+  footer { padding:14px 16px; border-top:1px solid #222a44; display:flex; gap:10px; }
+  #play { flex:1; padding:17px; border:0; border-radius:14px; background:var(--ok); color:#fff; font-size:18px; font-weight:800; }
+  #stop { padding:17px 20px; border:0; border-radius:14px; background:#2a3252; color:var(--text); font-size:16px; font-weight:700; }
+  #big { position:fixed; inset:0; background:rgba(5,8,18,.97); display:none; place-items:center; padding:30px; text-align:center; z-index:30; }
+  #big div { font-size:48px; font-weight:800; line-height:1.5; color:#fff; }
+  #big small { position:absolute; bottom:40px; color:var(--muted); font-size:16px; }
+</style>
+</head>
+<body>
+  <header>
+    <b>🗣️ تكلم</b>
+    <div>
+      <a href="/app.html">تسميات</a>
+      <a href="/talk.html">محادثة</a>
+      <a onclick="logout()">خروج</a>
+    </div>
+  </header>
+
+  <div class="wrap">
+    <textarea id="txt" placeholder="اكتب هنا وبيقرأها الجوال بصوت مسموع…" autofocus></textarea>
+
+    <div class="quick" id="quick"></div>
+
+    <div class="block">
+      <div class="lbl">الصوت</div>
+      <div class="seg">
+        <button id="bMale" class="on" onclick="setGender('male')">👨 ذكر</button>
+        <button id="bFemale" onclick="setGender('female')">👩 أنثى</button>
+      </div>
+    </div>
+
+    <div class="block">
+      <div class="lbl">سرعة الكلام</div>
+      <div class="speed">
+        <span>🐢</span>
+        <input id="rate" type="range" min="0.6" max="1.4" step="0.05" value="0.95">
+        <span>🐇</span>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <button id="play" onclick="speak()">🔊 تشغيل بصوت</button>
+    <button id="stop" onclick="stopSpeak()">مسح</button>
+  </footer>
+
+  <div id="big" onclick="this.style.display='none'">
+    <div id="bigText"></div>
+    <small>اضغط للإغلاق</small>
+  </div>
+
+<script>
+const token=localStorage.getItem('token');
+if(!token) location.href='/';
+const H={'Authorization':'Bearer '+token};
+function logout(){ localStorage.clear(); location.href='/'; }
+
+// تحقق من الاشتراك (مثل باقي الصفحات)
+(async function(){
+  try{
+    const r=await fetch('/api/me',{headers:H});
+    if(r.status===401){ logout(); return; }
+    const d=await r.json();
+    if(!d.active && d.role!=='admin') location.href='/subscribe.html';
+  }catch(e){}
+})();
+
+// عبارات جاهزة سريعة
+const QUICK=['السلام عليكم','شكراً','من فضلك اكتب لي','أنا أصم، تكلم بوضوح','لحظة','نعم','لا'];
+const qd=document.getElementById('quick');
+QUICK.forEach(t=>{ const b=document.createElement('button'); b.textContent=t;
+  b.onclick=()=>{ const a=document.getElementById('txt'); a.value=(a.value?a.value+' ':'')+t; a.focus(); }; qd.appendChild(b); });
+
+// ====== الأصوات ======
+let gender='male';
+let voices=[];
+function loadVoices(){ try{ voices=speechSynthesis.getVoices()||[]; }catch{ voices=[]; } }
+if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged=loadVoices; }
+
+function arVoices(){ return voices.filter(v=>v.lang && v.lang.toLowerCase().startsWith('ar')); }
+// أسماء أصوات معروفة لكل جنس (لو متوفرة على الجهاز)
+const MALE=['maged','tarik','male','ذكر'];
+const FEMALE=['laila','hoda','salma','sara','female','أنثى','انثى'];
+function pickVoice(g){
+  const ar=arVoices(); if(!ar.length) return null;
+  const want=g==='male'?MALE:FEMALE;
+  const match=ar.find(v=>want.some(n=>v.name.toLowerCase().includes(n)));
+  return match || ar[0];   // لو ما فيه صوت مطابق، نستخدم أي صوت عربي ونفرّق بالطبقة
+}
+function setGender(g){
+  gender=g;
+  document.getElementById('bMale').classList.toggle('on', g==='male');
+  document.getElementById('bFemale').classList.toggle('on', g==='female');
+}
+
+function speak(){
+  const t=document.getElementById('txt').value.trim();
+  if(!t){ return; }
+  if(!('speechSynthesis' in window)){ alert('جهازك ما يدعم النطق'); return; }
+  loadVoices();
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);
+  u.lang='ar-SA';
+  u.rate=parseFloat(document.getElementById('rate').value)||0.95;
+  // الطبقة تفرّق بين الصوتين حتى لو الجهاز فيه صوت عربي واحد فقط
+  u.pitch=gender==='male'?0.8:1.35;
+  const v=pickVoice(gender); if(v) u.voice=v;
+  speechSynthesis.speak(u);
+  // اعرض النص كبير (ينفع تبيّنه لأي أحد قدامك)
+  document.getElementById('bigText').textContent=t;
+  document.getElementById('big').style.display='grid';
+}
+function stopSpeak(){
+  try{ speechSynthesis.cancel(); }catch{}
+  document.getElementById('txt').value='';
+  document.getElementById('big').style.display='none';
+  document.getElementById('txt').focus();
+}
+</script>
+</body>
+</html>
