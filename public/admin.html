@@ -17,6 +17,9 @@
   input { flex:1; min-width:120px; padding:11px; border-radius:10px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:15px; }
   button { padding:11px 16px; border:0; border-radius:10px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; }
   button.ok { background:var(--ok); } button.del { background:var(--del); padding:6px 12px; font-size:13px; }
+  .apps { display:flex; gap:10px; flex-wrap:wrap; }
+  .apps a { flex:1; min-width:100px; text-align:center; padding:14px 10px; border-radius:12px; background:#0e1424; border:1px solid #2a3252; color:var(--text); text-decoration:none; font-size:15px; font-weight:600; }
+  .apps a:active { background:#17203a; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
   th,td { text-align:right; padding:9px 6px; border-bottom:1px solid #222a44; }
   th { color:var(--muted); font-weight:500; }
@@ -30,6 +33,15 @@
     <h1>⚙️ لوحة سمع</h1>
     <a onclick="localStorage.clear();location.href='/'">خروج</a>
   </header>
+
+  <div class="card">
+    <h2>🚀 فتح التطبيق</h2>
+    <div class="apps">
+      <a href="/app.html">👂 تسميات</a>
+      <a href="/talk.html">💬 محادثة</a>
+      <a href="/call.html">📞 مكالمة</a>
+    </div>
+  </div>
 
   <div class="card">
     <h2>➕ إضافة مستخدم</h2>
