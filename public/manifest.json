@@ -1,11 +1,19 @@
 {
-  "name": "سمع",
+  "name": "سمع — تسميات ومساعد صوتي",
   "short_name": "سمع",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "/app.html",
+  "scope": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0b1020",
-  "theme_color": "#0b1020",
-  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "theme_color": "#3b82f6",
+  "description": "تسميات توضيحية بالعربي للصم وضعاف السمع: يسمع ويكتب، يحوّل النص لصوت، ويفهم الرسائل الصوتية.",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
 }
