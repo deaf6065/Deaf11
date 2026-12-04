@@ -1,37 +1,61 @@
-/* ===== سمع — نظام تصميم فخم بأسلوب iOS ===== */
+/* ===== سمع — نظام تصميم iOS أبيض/أسود (فاتح + داكن) ===== */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap');
+
 :root{
-  --bg:#07080d;
-  --bg2:#0d0f17;
-  --card:#15171f;
-  --card2:#1c1f29;
-  --elev:#23262f;
-  --stroke:#2a2e3a;
-  --stroke-soft:#20232d;
-  --text:#f5f6fa;
-  --text2:#aeb2bd;
-  --text3:#7c818e;
-  --blue:#0a84ff;
-  --blue2:#4aa8ff;
+  /* الوضع الداكن (الافتراضي) */
+  --bg:#101013;
+  --bg2:#0b0b0e;
+  --card:#1b1b20;
+  --card2:#29292f;
+  --elev:#303037;
+  --stroke:#303037;
+  --stroke-soft:#26262c;
+  --text:#f5f5f7;
+  --text2:#a1a1aa;
+  --text3:#8b8b92;
+  --accent:#f5f5f7;        /* اللون الأساسي = أبيض في الداكن */
+  --accent-ink:#111114;    /* النص فوق الأساسي */
+  --blue:var(--accent); --blue2:var(--accent);
   --green:#30d158;
   --teal:#30d9c8;
-  --purple:#bf5af2;
+  --purple:#b8b8c0;
   --orange:#ff9f0a;
   --pink:#ff6482;
   --red:#ff453a;
+  --nav-bg:rgba(16,16,19,.72);
+  --tabbar-bg:rgba(23,23,27,.80);
+  --shadow:0 8px 24px rgba(0,0,0,.28);
   --radius:22px;
   --radius-sm:15px;
   --tabbar-h:64px;
   --sat:env(safe-area-inset-top);
   --sab:env(safe-area-inset-bottom);
 }
+/* الوضع الفاتح — صريح */
+:root[data-theme="light"]{
+  --bg:#f5f5f7; --bg2:#e9e9ed; --card:#ffffff; --card2:#f0f0f2; --elev:#ffffff;
+  --stroke:#e5e5e9; --stroke-soft:#ececf0;
+  --text:#111114; --text2:#55555c; --text3:#77777f;
+  --accent:#111114; --accent-ink:#ffffff; --purple:#6b6b73;
+  --nav-bg:rgba(245,245,247,.80); --tabbar-bg:rgba(255,255,255,.85);
+  --shadow:0 8px 24px rgba(0,0,0,.06);
+}
+/* الوضع الفاتح — حسب إعداد النظام (ما لم يُفرض الداكن) */
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#f5f5f7; --bg2:#e9e9ed; --card:#ffffff; --card2:#f0f0f2; --elev:#ffffff;
+    --stroke:#e5e5e9; --stroke-soft:#ececf0;
+    --text:#111114; --text2:#55555c; --text3:#77777f;
+    --accent:#111114; --accent-ink:#ffffff; --purple:#6b6b73;
+    --nav-bg:rgba(245,245,247,.80); --tabbar-bg:rgba(255,255,255,.85);
+    --shadow:0 8px 24px rgba(0,0,0,.06);
+  }
+}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;
-  font-family:-apple-system,"SF Pro Display","SF Arabic","Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;}
+  font-family:'IBM Plex Sans Arabic',-apple-system,"SF Arabic","Segoe UI",system-ui,"Noto Sans Arabic",sans-serif;}
 html,body{height:100%;}
 body{
-  background:
-    radial-gradient(130% 90% at 100% 0%, rgba(10,132,255,.10), transparent 55%),
-    radial-gradient(120% 80% at 0% 0%, rgba(191,90,242,.08), transparent 50%),
-    var(--bg);
+  background:var(--bg);
   color:var(--text);
   -webkit-font-smoothing:antialiased;
 }
@@ -40,7 +64,7 @@ body{
 .ios-nav{
   position:sticky; top:0; z-index:50;
   padding:calc(var(--sat) + 10px) 20px 12px;
-  background:rgba(7,8,13,.72);
+  background:var(--nav-bg);
   backdrop-filter:saturate(180%) blur(20px);
   -webkit-backdrop-filter:saturate(180%) blur(20px);
   border-bottom:1px solid var(--stroke-soft);
@@ -57,13 +81,13 @@ body{
 .ios-wrap.noTab{padding-bottom:calc(var(--sab) + 28px);}
 
 /* ===== البطاقات ===== */
-.card{background:var(--card);border:1px solid var(--stroke-soft);border-radius:var(--radius);padding:18px;}
+.card{background:var(--card);border:1px solid var(--stroke-soft);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow);}
 .card + .card{margin-top:14px;}
 .group-title{font-size:13px;font-weight:700;color:var(--text3);
   text-transform:none;margin:22px 6px 10px;letter-spacing:.2px;}
 
 /* قائمة بنمط iOS (صفوف داخل بطاقة واحدة) */
-.inset{background:var(--card);border:1px solid var(--stroke-soft);border-radius:var(--radius);overflow:hidden;}
+.inset{background:var(--card);border:1px solid var(--stroke-soft);border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow);}
 .inset .row{display:flex;align-items:center;gap:14px;padding:15px 16px;text-decoration:none;color:var(--text);}
 .inset .row + .row{border-top:1px solid var(--stroke-soft);}
 .inset .row:active{background:var(--card2);}
@@ -87,7 +111,7 @@ body{
 
 /* ===== الأزرار ===== */
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;
-  padding:16px;border:0;border-radius:16px;font-size:17px;font-weight:700;color:#fff;background:var(--blue);}
+  padding:16px;border:0;border-radius:16px;font-size:17px;font-weight:700;color:var(--accent-ink);background:var(--accent);}
 .btn:active{filter:brightness(.92);}
 .btn.sec{background:var(--card2);color:var(--text);border:1px solid var(--stroke);}
 .btn.green{background:var(--green);color:#042;}
@@ -102,7 +126,7 @@ body{
 /* ===== شريط التنقّل السفلي (Tab Bar) ===== */
 .tabbar{position:fixed;left:0;right:0;bottom:0;z-index:60;
   height:calc(var(--tabbar-h) + var(--sab));padding-bottom:var(--sab);
-  display:flex;background:rgba(10,11,16,.80);
+  display:flex;background:var(--tabbar-bg);
   backdrop-filter:saturate(180%) blur(22px);-webkit-backdrop-filter:saturate(180%) blur(22px);
   border-top:1px solid var(--stroke-soft);}
 .tabbar a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;

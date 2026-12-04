@@ -8,11 +8,12 @@
 <title>سمع — افهم الصوت</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<script>(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="/ios.css">
 <style>
   .intro{text-align:center;color:var(--text3);font-size:14px;line-height:1.8;margin-bottom:16px;}
-  .pick{display:block;width:100%;padding:30px;border-radius:var(--radius);border:2px dashed #38405a;
-    background:linear-gradient(135deg,rgba(191,90,242,.12),rgba(122,43,208,.06));color:var(--text);font-size:19px;font-weight:800;text-align:center;}
+  .pick{display:block;width:100%;padding:30px;border-radius:var(--radius);border:2px dashed var(--stroke);
+    background:var(--card2);color:var(--text);font-size:19px;font-weight:800;text-align:center;}
   .pick .big{font-size:40px;display:block;margin-bottom:10px;}
   .pick small{display:block;color:var(--text3);font-weight:500;font-size:13px;margin-top:8px;}
   #file{display:none;}
@@ -22,7 +23,7 @@
   .lbl{color:var(--text3);font-size:13px;font-weight:700;margin-bottom:8px;}
   .text{background:var(--card);border:1px solid var(--stroke-soft);border-radius:var(--radius);padding:20px;font-size:26px;font-weight:700;line-height:1.9;white-space:pre-wrap;}
   .sugs{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;}
-  .sugs button{padding:12px 16px;border:1px solid #6b3aa8;border-radius:20px;background:rgba(191,90,242,.16);color:#d9a8ff;font-size:16px;font-weight:700;}
+  .sugs button{padding:12px 16px;border:1px solid var(--stroke);border-radius:20px;background:var(--card2);color:var(--text);font-size:16px;font-weight:700;}
   .toast{position:fixed;bottom:calc(var(--tabbar-h) + var(--sab) + 18px);left:50%;transform:translateX(-50%);background:var(--green);color:#042;padding:12px 22px;border-radius:30px;font-weight:800;font-size:15px;opacity:0;transition:.2s;pointer-events:none;z-index:90;}
   .toast.show{opacity:1;}
   .hintbox{background:var(--card);border:1px solid var(--stroke-soft);border-radius:var(--radius-sm);padding:16px 18px;font-size:13px;color:var(--text3);line-height:1.9;margin-top:18px;}

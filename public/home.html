@@ -8,74 +8,133 @@
 <title>سمع</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<script>/* تطبيق المظهر المحفوظ مبكراً لتفادي الوميض */
+(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="/ios.css">
+<style>
+  .wrap{max-width:460px;margin:0 auto;padding:0 18px calc(var(--tabbar-h) + var(--sab) + 24px);}
+  /* ترويسة العلامة */
+  .top{display:flex;align-items:center;justify-content:space-between;padding:calc(var(--sat) + 16px) 4px 8px;}
+  .brand{display:flex;align-items:center;gap:11px;}
+  .logo{width:46px;height:46px;border-radius:15px;background:var(--accent);color:var(--accent-ink);
+    display:grid;place-items:center;font-size:25px;font-weight:800;box-shadow:var(--shadow);}
+  .brand b{font-size:24px;letter-spacing:-.5px;display:block;}
+  .brand small{display:block;font-size:11px;color:var(--text3);margin-top:1px;}
+  .acts{display:flex;gap:8px;}
+  .iconbtn{width:40px;height:40px;border-radius:50%;background:var(--card);border:1px solid var(--stroke);
+    color:var(--text);font-size:17px;display:grid;place-items:center;box-shadow:var(--shadow);}
+  /* المقدّمة */
+  .intro{padding:14px 4px 22px;}
+  .intro .ey{font-size:12px;color:var(--text3);font-weight:600;}
+  .intro h1{font-size:27px;font-weight:800;letter-spacing:-.6px;margin:7px 0 5px;line-height:1.4;}
+  .intro p{font-size:13px;color:var(--text3);line-height:1.8;margin:0;}
+  /* عناوين الأقسام */
+  .sec{display:flex;justify-content:space-between;align-items:center;margin:0 4px 12px;}
+  .sec h2{font-size:15px;font-weight:700;margin:0;}
+  .sec span{font-size:11px;color:var(--text3);}
+  /* البطاقة الرئيسية */
+  .primary{display:flex;align-items:center;gap:14px;background:var(--accent);color:var(--accent-ink);
+    border-radius:20px;padding:17px;margin-bottom:24px;text-decoration:none;box-shadow:var(--shadow);}
+  .primary:active{transform:scale(.98);transition:.1s;}
+  .primary .ic{width:50px;height:50px;border-radius:15px;background:var(--accent-ink);color:var(--accent);
+    display:grid;place-items:center;font-size:25px;flex:0 0 auto;}
+  .primary h3{font-size:16px;margin:0 0 3px;font-weight:800;}
+  .primary p{font-size:11.5px;margin:0;line-height:1.6;opacity:.7;}
+  .primary .ar{margin-right:auto;font-size:22px;opacity:.55;}
+  /* شبكة الخدمات */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .svc{background:var(--card);border:1px solid var(--stroke-soft);border-radius:18px;padding:15px;
+    min-height:138px;display:flex;flex-direction:column;text-decoration:none;color:var(--text);
+    position:relative;box-shadow:var(--shadow);}
+  .svc:active{transform:scale(.97);transition:.1s;}
+  .svc .ic{width:42px;height:42px;border-radius:13px;background:var(--card2);display:grid;place-items:center;font-size:21px;margin-bottom:12px;}
+  .svc h3{font-size:13px;margin:0 0 5px;font-weight:700;}
+  .svc p{font-size:11px;line-height:1.6;color:var(--text3);margin:0;}
+  .svc .ar{position:absolute;left:13px;bottom:12px;color:var(--text3);font-size:17px;}
+  /* الإعدادات */
+  .inset .row{cursor:pointer;}
+  /* مبدّل المظهر */
+  .modebox{margin-top:14px;padding:15px;background:var(--card);border:1px solid var(--stroke-soft);border-radius:17px;box-shadow:var(--shadow);}
+  .modebox .t{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:700;margin-bottom:12px;}
+  .modebox .t span{font-size:18px;}
+  .foot{text-align:center;margin-top:24px;}
+  .credit{display:inline-block;padding:13px 16px;border:1px solid var(--stroke-soft);border-radius:15px;
+    background:var(--card);font-size:12px;color:var(--text2);box-shadow:var(--shadow);}
+  .credit b{color:var(--text);}
+  .ver{color:var(--text3);font-size:11px;margin-top:10px;}
+</style>
 </head>
 <body>
-  <div class="ios-nav">
-    <div class="row">
-      <div>
-        <h1>سمع</h1>
-        <div class="sub" id="greet">أهلاً بك</div>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand">
+        <div class="logo">س</div>
+        <div><b>سمع</b><small>التواصل بلا حواجز</small></div>
       </div>
-      <div class="act">
-        <button class="icon-btn" onclick="location.href='/phrases.html'" title="عباراتي">✏️</button>
-        <button class="icon-btn" onclick="logout()" title="خروج">⏻</button>
+      <div class="acts">
+        <button class="iconbtn" onclick="location.href='/phrases.html'" title="عباراتي">✏️</button>
+        <button class="iconbtn" onclick="logout()" title="خروج">⏻</button>
       </div>
     </div>
-  </div>
 
-  <div class="ios-wrap">
-    <a class="feat big" href="/app.html" style="background:linear-gradient(135deg,#0a84ff,#0a3aa0)">
-      <div class="em">👂</div>
-      <div>
-        <div class="nm">التسميات المباشرة</div>
-        <div class="ds">يسمع الكلام حولك ويكتبه لك فوراً</div>
-      </div>
+    <div class="intro">
+      <div class="ey" id="eyebrow">مرحباً بك</div>
+      <h1 id="greet">تواصل بطريقتك.</h1>
+      <p>خدماتك اليومية للتواصل، بتصميم واضح وبسيط.</p>
+    </div>
+
+    <div class="sec"><h2>الخدمة الرئيسية</h2><span>ابدأ الآن</span></div>
+    <a class="primary" href="/app.html">
+      <div class="ic">👂</div>
+      <div><h3>التسميات المباشرة</h3><p>يسمع الكلام حولك ويكتبه لك فوراً</p></div>
+      <div class="ar">‹</div>
     </a>
 
-    <div class="group-title">أدواتك</div>
-    <div class="feat-grid">
-      <a class="feat" href="/speak.html" style="background:linear-gradient(135deg,#30d9c8,#0a8f84)">
-        <div class="em">🗣️</div>
-        <div><div class="nm">تكلم</div><div class="ds">اكتب ← صوت مسموع</div></div>
+    <div class="sec"><h2>خدمات سمع</h2><span>4 خدمات</span></div>
+    <div class="grid">
+      <a class="svc" href="/speak.html">
+        <div class="ic">🗣️</div><h3>تكلم</h3><p>اكتب ويقرأها الجوال بصوت مسموع</p><div class="ar">‹</div>
       </a>
-      <a class="feat" href="/understand.html" style="background:linear-gradient(135deg,#bf5af2,#7a2bd0)">
-        <div class="em">📝</div>
-        <div><div class="nm">افهم الصوت</div><div class="ds">رسالة صوتية ← نص</div></div>
+      <a class="svc" href="/understand.html">
+        <div class="ic">📝</div><h3>افهم الصوت</h3><p>حوّل الرسالة الصوتية إلى نص تقرأه</p><div class="ar">‹</div>
       </a>
-      <a class="feat" href="/whatsapp.html" style="background:linear-gradient(135deg,#30d158,#13833a)">
-        <div class="em">💚</div>
-        <div><div class="nm">واتساب</div><div class="ds">اكتب ← صوت ترسله</div></div>
+      <a class="svc" href="/whatsapp.html">
+        <div class="ic">💚</div><h3>واتساب</h3><p>اكتب رسالتك وحوّلها صوت ترسله</p><div class="ar">‹</div>
       </a>
-      <a class="feat" href="/talk.html" style="background:linear-gradient(135deg,#5e5ce6,#3634a3)">
-        <div class="em">💬</div>
-        <div><div class="nm">محادثة</div><div class="ds">حوار بالكتابة</div></div>
+      <a class="svc" href="/talk.html">
+        <div class="ic">💬</div><h3>محادثة</h3><p>اقرأ كلامه واكتب ردّك لينطقه سمع</p><div class="ar">‹</div>
       </a>
     </div>
 
-    <div class="group-title">حسابي</div>
+    <div class="sec" style="margin-top:24px"><h2>التفضيلات</h2><span>حسب راحتك</span></div>
     <div class="inset">
       <a class="row" href="/phrases.html">
-        <div class="ic" style="background:#3a2a0a">✏️</div>
+        <div class="ic" style="background:var(--card2)">✏️</div>
         <div class="tx"><b>عباراتي السريعة</b><small>عدّل العبارات الجاهزة</small></div>
         <div class="chev">‹</div>
       </a>
       <div class="row" id="subRow">
-        <div class="ic" style="background:#0a2a3a">⭐</div>
+        <div class="ic" style="background:var(--card2)">⭐</div>
         <div class="tx"><b>الاشتراك</b><small id="subInfo">—</small></div>
+        <div class="chev">‹</div>
       </div>
     </div>
 
-    <div class="center" style="margin-top:26px">
-      <div class="muted" style="font-size:12px">سمع — مساعدك السمعي بالعربي 👂</div>
-      <div style="margin-top:8px;font-size:13px;color:var(--text2)">
-        تطوير وتصميم: <b style="color:var(--text)">أحمد العنزي</b> 👨‍💻
+    <div class="modebox">
+      <div class="t"><span>◐</span> المظهر</div>
+      <div class="seg">
+        <button id="mLight" onclick="setTheme('light')">☀️ فاتح</button>
+        <button id="mDark" onclick="setTheme('dark')">🌙 داكن</button>
+        <button id="mSystem" onclick="setTheme('system')">⚙️ حسب النظام</button>
       </div>
-      <div class="muted" style="margin-top:4px;font-size:11px">الإصدار 1.0</div>
+    </div>
+
+    <div class="foot">
+      <div class="credit">صُنع وتطوير وتصميم: <b>أحمد العنزي</b> 👨‍💻</div>
+      <div class="ver">سمع — لأن التواصل حق للجميع · الإصدار <span id="ver">1.0</span></div>
     </div>
   </div>
 
-  <!-- شريط التنقّل -->
   <nav class="tabbar">
     <a class="on" href="/home.html"><span class="ti">🏠</span>الرئيسية</a>
     <a href="/app.html"><span class="ti">👂</span>تسميات</a>
@@ -90,17 +149,45 @@ if(!token) location.href='/';
 const H={'Authorization':'Bearer '+token};
 function logout(){ localStorage.clear(); location.href='/'; }
 
+// ===== المظهر: فاتح / داكن / حسب النظام =====
+function markTheme(){
+  const t=localStorage.getItem('theme')||'system';
+  ['light','dark','system'].forEach(m=>{
+    const b=document.getElementById('m'+m[0].toUpperCase()+m.slice(1));
+    if(b) b.classList.toggle('on', m===t);
+  });
+}
+function setTheme(t){
+  try{
+    if(t==='system'){ localStorage.removeItem('theme'); document.documentElement.removeAttribute('data-theme'); }
+    else { localStorage.setItem('theme',t); document.documentElement.setAttribute('data-theme',t); }
+  }catch(e){}
+  markTheme();
+}
+markTheme();
+
+// ===== بيانات المستخدم =====
 (async function(){
   try{
     const r=await fetch('/api/me',{headers:H});
     if(r.status===401){ logout(); return; }
     const d=await r.json();
-    if(d.username) document.getElementById('greet').textContent='أهلاً، '+d.username+' 👋';
+    if(d.username){ document.getElementById('greet').textContent='أهلاً، '+d.username+' 👋'; document.getElementById('eyebrow').textContent='مرحباً بك'; }
+    if(d.latest_app_version) document.getElementById('ver').textContent=d.latest_app_version;
     const info=document.getElementById('subInfo');
-    if(d.role==='admin'){ info.textContent='حساب أدمن'; }
-    else if(!d.subs_enforced){ info.textContent='مفتوح — تجربة مجانية 🎉'; }
-    else if(d.active && d.expires){ info.textContent='ساري — متبقٍ '+Math.ceil((d.expires-Date.now())/86400000)+' يوم'; }
-    else { info.textContent='منتهي — فعّل اشتراك'; document.getElementById('subRow').onclick=()=>location.href='/subscribe.html'; document.getElementById('subRow').style.cursor='pointer'; }
+    if(d.role==='admin'){
+      info.textContent='حساب أدمن — فتح اللوحة';
+      document.getElementById('subRow').onclick=()=>location.href=d.panel||'/home.html';
+    } else if(!d.subs_enforced){
+      info.textContent='مفتوح — تجربة مجانية 🎉';
+      document.getElementById('subRow').onclick=null;
+    } else if(d.active && d.expires){
+      info.textContent='ساري — متبقٍ '+Math.ceil((d.expires-Date.now())/86400000)+' يوم';
+      document.getElementById('subRow').onclick=()=>location.href='/subscribe.html';
+    } else {
+      info.textContent='منتهي — فعّل اشتراك';
+      document.getElementById('subRow').onclick=()=>location.href='/subscribe.html';
+    }
   }catch(e){}
 })();
 </script>

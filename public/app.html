@@ -8,6 +8,7 @@
 <title>سمع — التسميات</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<script>(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="/ios.css">
 <style>
   /* تخطيط خاص بشاشة التسميات: عنوان ثابت + نص يتدفّق + رصيف المايك فوق شريط التنقّل */
@@ -19,12 +20,12 @@
   /* رصيف المايك — زجاجي فوق شريط التنقّل */
   .mic-dock{position:fixed;left:0;right:0;bottom:calc(var(--tabbar-h) + var(--sab));z-index:55;
     display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 18px 18px;
-    background:linear-gradient(to top, rgba(7,8,13,.96) 60%, rgba(7,8,13,0));
+    background:linear-gradient(to top, var(--bg) 62%, transparent);
     }
-  #mic{width:82px;height:82px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:34px;
-    box-shadow:0 10px 30px rgba(10,132,255,.45);transition:.15s;}
+  #mic{width:82px;height:82px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:34px;
+    box-shadow:var(--shadow);transition:.15s;}
   #mic:active{transform:scale(.94);}
-  #mic.rec{background:var(--red);box-shadow:0 10px 30px rgba(255,69,58,.5);animation:pulse 1.2s infinite;}
+  #mic.rec{background:var(--red);color:#fff;box-shadow:0 10px 30px rgba(255,69,58,.45);animation:pulse 1.2s infinite;}
   @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
   #hint{color:var(--text3);font-size:14px;font-weight:600;}
   #callBtn{padding:9px 18px;border:1px solid var(--stroke);border-radius:20px;background:var(--card2);color:var(--text2);font-size:13.5px;font-weight:600;}
