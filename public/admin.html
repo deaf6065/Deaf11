@@ -48,6 +48,16 @@
   </div>
 
   <div class="card">
+    <h2>🔌 المفتاح الرئيسي للتطبيق</h2>
+    <p id="appState" style="font-size:14px;margin:0 0 10px"></p>
+    <button onclick="toggleApp()" id="appBtn" style="width:100%">...</button>
+    <p style="font-size:12px;color:var(--muted);margin:8px 0 0">
+      شغّال = كل المستخدمين يستخدمون التطبيق.<br>
+      موقوف = يظهر لهم «موقوف مؤقتاً» (أنت كأدمن يبقى يشتغل عندك).
+    </p>
+  </div>
+
+  <div class="card">
     <h2>🔓 وضع الاشتراك</h2>
     <p id="subsState" style="font-size:14px;margin:0 0 10px"></p>
     <button onclick="toggleSubs()" id="subsBtn" style="width:100%">...</button>
@@ -261,7 +271,26 @@ async function toggleSubs(){
     body:JSON.stringify({enforced:cur})});
   if(r.ok) loadSubs();
 }
-load(); loadDg(); loadPkgs(); loadTts(); loadSubs();
+async function loadApp(){
+  try{
+    const d=await (await fetch('/api/admin/appstate',{headers:H})).json();
+    const on=!!d.enabled;
+    document.getElementById('appState').innerHTML = on
+      ? '🟢 التطبيق <b style="color:#4ade80">شغّال</b> لكل المستخدمين.'
+      : '🔴 التطبيق <b style="color:#f87171">موقوف</b> — المستخدمون ما يقدرون يستخدمونه.';
+    const b=document.getElementById('appBtn');
+    b.textContent = on ? '🛑 أوقف التطبيق (للجميع)' : '▶️ شغّل التطبيق (للجميع)';
+    b.style.background = on ? '#7f1d1d' : '#166534';
+  }catch(e){}
+}
+async function toggleApp(){
+  const turnOn=document.getElementById('appBtn').textContent.includes('شغّل'); // الزر «شغّل» = حالياً موقوف
+  if(!turnOn && !confirm('إيقاف التطبيق لكل المستخدمين؟')) return;
+  const r=await fetch('/api/admin/appstate',{method:'POST',headers:{...H,'Content-Type':'application/json'},
+    body:JSON.stringify({enabled:turnOn})});
+  if(r.ok) loadApp();
+}
+load(); loadDg(); loadPkgs(); loadTts(); loadSubs(); loadApp();
 </script>
 </body>
 </html>

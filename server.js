@@ -117,6 +117,8 @@ function adminOnly(req, res, next) {
 }
 // هل الاشتراكات مُفعّلة؟ الافتراضي: مطفأة (وضع تجربة مجاني للجميع) حتى يشغّلها الأدمن
 function subsEnforced() { return cfg('SUBS_ENFORCE') === '1'; }
+// المفتاح الرئيسي: هل التطبيق شغّال للمستخدمين؟ الافتراضي: شغّال (إلا إذا أوقفه الأدمن)
+function appEnabled() { return cfg('APP_OFF') !== '1'; }
 function activeSub(username) {
   const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
   if (!u) return false;                    // مستخدم غير موجود
@@ -162,7 +164,7 @@ app.post('/api/register', (req, res) => {
 // ---------- معلومات المستخدم الحالي ----------
 app.get('/api/me', auth, (req, res) => {
   const u = db.prepare('SELECT username, role, expires FROM users WHERE id = ?').get(req.user.id);
-  res.json({ ...u, active: activeSub(u.username), subs_enforced: subsEnforced() });
+  res.json({ ...u, active: activeSub(u.username), subs_enforced: subsEnforced(), app_enabled: appEnabled() });
 });
 // إعداد عام للصفحة الرئيسية — هل نعرض الباقات؟
 app.get('/api/public/config', (req, res) => {
@@ -175,6 +177,15 @@ app.get('/api/admin/subs', auth, adminOnly, (req, res) => {
 app.post('/api/admin/subs', auth, adminOnly, (req, res) => {
   setCfg('SUBS_ENFORCE', req.body && req.body.enforced ? '1' : '0');
   res.json({ ok: true, enforced: subsEnforced() });
+});
+
+// المفتاح الرئيسي: تشغيل/إيقاف التطبيق لكل المستخدمين (الأدمن يبقى يشتغل دائماً)
+app.get('/api/admin/appstate', auth, adminOnly, (req, res) => {
+  res.json({ enabled: appEnabled() });
+});
+app.post('/api/admin/appstate', auth, adminOnly, (req, res) => {
+  setCfg('APP_OFF', req.body && req.body.enabled ? '0' : '1');
+  res.json({ ok: true, enabled: appEnabled() });
 });
 
 // ===== العبارات السريعة — لكل مستخدم، يعدّلها بنفسه =====
@@ -426,6 +437,7 @@ function pitchDown(buf, factor = 0.82) {
   });
 }
 app.get('/api/tts', auth, async (req, res) => {
+  if (!appEnabled() && req.user.role !== 'admin') return res.status(503).json({ error: 'التطبيق موقوف مؤقتاً' });
   const text = (req.query.text || '').toString().trim().slice(0, 800);   // سقف للطول
   if (!text) return res.status(400).json({ error: 'لا يوجد نص' });
   const voice = (req.query.voice || '').toString() === 'male' ? 'male' : 'female';
@@ -467,6 +479,7 @@ function replySuggestions(text) {
 }
 // تحويل ملف صوتي (رسالة واتساب من أبوك مثلاً) إلى نص — Deepgram المُسجّل المسبق، مع تبديل تلقائي للمفاتيح
 app.post('/api/transcribe', auth, upload.single('audio'), async (req, res) => {
+  if (!appEnabled() && req.user.role !== 'admin') return res.status(503).json({ error: 'التطبيق موقوف مؤقتاً' });
   if (req.user.role !== 'admin' && !activeSub(req.user.username))
     return res.status(403).json({ error: 'اشتراكك منتهي' });
   const buf = req.file && req.file.buffer;
@@ -634,6 +647,10 @@ wss.on('connection', (client, req) => {
     user = jwt.verify(url.searchParams.get('token') || '', SECRET);
   } catch {
     client.send(JSON.stringify({ error: 'الجلسة منتهية' }));
+    return client.close();
+  }
+  if (!appEnabled() && user.role !== 'admin') {
+    client.send(JSON.stringify({ error: 'التطبيق موقوف مؤقتاً' }));
     return client.close();
   }
   if (!activeSub(user.username)) {
