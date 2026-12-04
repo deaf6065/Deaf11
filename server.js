@@ -183,33 +183,7 @@ app.post('/api/redeem', auth, (req, res) => {
 });
 
 // ---------- التفريغ الصوتي (يتطلب اشتراك ساري) ----------
-app.post('/api/transcribe', auth, upload.single('audio'), async (req, res) => {
-  if (!activeSub(req.user.username))
-    return res.status(402).json({ error: 'اشتراكك منتهي. فعّل كود للمتابعة.' });
-  if (!req.file) return res.status(400).json({ error: 'ما وصل ملف صوتي' });
-
-  const key = process.env.OPENAI_API_KEY;
-  if (!key) {
-    // ما فيه مفتاح بعد — نرجّع رسالة واضحة بدل ما نكذب على المستخدم
-    return res.status(503).json({ error: 'محرك التفريغ غير مفعّل بعد (أضف OPENAI_API_KEY).' });
-  }
-  try {
-    const form = new FormData();
-    form.append('file', new Blob([req.file.buffer]), 'audio.webm');
-    form.append('model', 'whisper-1');
-    form.append('language', 'ar');
-    const r = await fetch('https://api.openai.com/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}` },
-      body: form,
-    });
-    const data = await r.json();
-    if (!r.ok) return res.status(502).json({ error: data?.error?.message || 'فشل التفريغ' });
-    res.json({ text: data.text || '' });
-  } catch (e) {
-    res.status(500).json({ error: 'خطأ في التفريغ: ' + e.message });
-  }
-});
+// (نقطة /api/transcribe الحقيقية معرّفة لاحقاً باستخدام Deepgram — نفس مفاتيح التفريغ)
 
 // ================= لوحة الأدمن =================
 app.get('/api/admin/users', auth, adminOnly, (req, res) => {
@@ -442,6 +416,48 @@ app.get('/api/tts', auth, async (req, res) => {
     console.error('TTS error:', e.message);
     res.status(502).json({ error: 'تعذّر تحويل النص إلى صوت' });
   }
+});
+
+// اقتراحات ردود بسيطة بناءً على نص الرسالة الواردة
+function replySuggestions(text) {
+  const t = text || '';
+  const out = [];
+  if (/سلام/.test(t)) out.push('وعليكم السلام ورحمة الله');
+  if (/كيف حالك|شخبار|اخبار|أخبار|عساك/.test(t)) out.push('بخير الحمدلله، وأنت؟');
+  if (/شكر|مشكور|يعطيك العافية/.test(t)) out.push('العفو 🙏', 'الله يعافيك');
+  if (/وين|أين|فين/.test(t)) out.push('أنا في البيت', 'أنا في الطريق');
+  if (/متى|وقت|الساعة/.test(t)) out.push('بعد شوي', 'الحين');
+  if (/\?|؟|هل |تبي|ودك|تقدر/.test(t)) out.push('إي أكيد', 'لا، آسف', 'أبشر');
+  for (const b of ['تمام 👍', 'إن شاء الله', 'أبشر طال عمرك', 'اتصل فيّ مكتوب لو سمحت', 'أنا أصم، راسلني مكتوب']) {
+    if (out.length >= 6) break; if (!out.includes(b)) out.push(b);
+  }
+  return out.slice(0, 6);
+}
+// تحويل ملف صوتي (رسالة واتساب من أبوك مثلاً) إلى نص — Deepgram المُسجّل المسبق، مع تبديل تلقائي للمفاتيح
+app.post('/api/transcribe', auth, upload.single('audio'), async (req, res) => {
+  if (req.user.role !== 'admin' && !activeSub(req.user.username))
+    return res.status(403).json({ error: 'اشتراكك منتهي' });
+  const buf = req.file && req.file.buffer;
+  if (!buf || !buf.length) return res.status(400).json({ error: 'ما فيه ملف صوت' });
+  const keys = dgUsableKeys();
+  if (!keys.length) return res.status(503).json({ error: 'لا يوجد مفتاح صوتي مُفعّل' });
+  const ctype = req.file.mimetype || 'application/octet-stream';
+  const url = 'https://api.deepgram.com/v1/listen?model=nova-3&language=ar&smart_format=true&punctuate=true';
+  let lastErr = '';
+  for (const k of keys) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { Authorization: 'Token ' + k.key, 'Content-Type': ctype }, body: buf });
+      if (r.status === 401 || r.status === 402 || r.status === 403) {
+        dgMarkDead(k.id, r.status + ' مفتاح غير صالح/رصيد منتهي'); lastErr = 'مفتاح ' + r.status; continue;
+      }
+      if (!r.ok) { const tx = await r.text().catch(() => ''); lastErr = 'deepgram ' + r.status + ' ' + tx.slice(0, 80); continue; }
+      const d = await r.json();
+      const alt = d && d.results && d.results.channels && d.results.channels[0] && d.results.channels[0].alternatives && d.results.channels[0].alternatives[0];
+      const text = ((alt && alt.transcript) || '').trim();
+      return res.json({ text, suggestions: replySuggestions(text) });
+    } catch (e) { lastErr = e.message; }
+  }
+  res.status(502).json({ error: 'تعذّر تحويل الصوت إلى نص' + (lastErr ? ' (' + lastErr + ')' : '') });
 });
 
 // إعدادات صوت واتساب (Google TTS) — للأدمن
