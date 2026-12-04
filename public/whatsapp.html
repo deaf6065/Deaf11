@@ -84,6 +84,14 @@ function logout(){ localStorage.clear(); location.href='/'; }
   }catch(e){}
 })();
 
+// نص قادم من لوحة مفاتيح «سمع» (samea://voice?text=...) نعبّيه تلقائياً
+(function(){
+  try{
+    var p=new URLSearchParams(location.search).get('text');
+    if(p){ var a=document.getElementById('txt'); a.value=p; a.focus(); }
+  }catch(e){}
+})();
+
 // عبارات جاهزة — من حساب المستخدم (يعدّلها في صفحة ✏️ عباراتي)
 const qd=document.getElementById('quick');
 function insertPhrase(t){ const a=document.getElementById('txt'); a.value=(a.value?a.value+' ':'')+t; a.focus(); }
