@@ -93,11 +93,18 @@ function logout(){ localStorage.clear(); location.href='/'; }
   }catch(e){}
 })();
 
-// عبارات جاهزة
-const QUICK=['السلام عليكم','كيف حالك؟','أنا في الطريق','تمام، شكراً','اتصل فيّ لو سمحت','أنا أصم، راسلني مكتوب'];
+// عبارات جاهزة — من حساب المستخدم (يعدّلها في صفحة ✏️ عباراتي)
 const qd=document.getElementById('quick');
-QUICK.forEach(t=>{ const b=document.createElement('button'); b.textContent=t;
-  b.onclick=()=>{ const a=document.getElementById('txt'); a.value=(a.value?a.value+' ':'')+t; a.focus(); }; qd.appendChild(b); });
+function insertPhrase(t){ const a=document.getElementById('txt'); a.value=(a.value?a.value+' ':'')+t; a.focus(); }
+async function loadQuick(){
+  let list=[];
+  try{ const r=await fetch('/api/phrases',{headers:H}); const d=await r.json(); list=d.phrases||[]; }catch(e){}
+  qd.innerHTML='';
+  list.forEach(t=>{ const b=document.createElement('button'); b.textContent=t; b.onclick=()=>insertPhrase(t); qd.appendChild(b); });
+  const edit=document.createElement('button'); edit.textContent='✏️ عدّل'; edit.style.borderStyle='dashed';
+  edit.onclick=()=>location.href='/phrases.html'; qd.appendChild(edit);
+}
+loadQuick();
 
 // اختيار نوع الصوت: بنت أو رجّال (فصحى)
 let voice='female';

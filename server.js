@@ -177,6 +177,23 @@ app.post('/api/admin/subs', auth, adminOnly, (req, res) => {
   res.json({ ok: true, enforced: subsEnforced() });
 });
 
+// ===== العبارات السريعة — لكل مستخدم، يعدّلها بنفسه =====
+const DEFAULT_PHRASES = ['السلام عليكم', 'شكراً', 'من فضلك اكتب لي', 'أنا أصمّ، تكلم بوضوح', 'لحظة من فضلك', 'نعم', 'لا', 'أنا في الطريق', 'اتصل فيّ مكتوب لو سمحت'];
+function userPhrases(username) {
+  try { const r = JSON.parse(cfg('phrases:' + username) || 'null'); if (Array.isArray(r)) return r; } catch {}
+  return DEFAULT_PHRASES.slice();
+}
+app.get('/api/phrases', auth, (req, res) => {
+  res.json({ phrases: userPhrases(req.user.username) });
+});
+app.post('/api/phrases', auth, (req, res) => {
+  let arr = (req.body && req.body.phrases) || [];
+  if (!Array.isArray(arr)) return res.status(400).json({ error: 'صيغة غير صحيحة' });
+  arr = arr.map(s => String(s == null ? '' : s).trim().slice(0, 120)).filter(Boolean).slice(0, 50);
+  setCfg('phrases:' + req.user.username, JSON.stringify(arr));
+  res.json({ ok: true, phrases: arr });
+});
+
 // ---------- تفعيل كود اشتراك ----------
 app.post('/api/redeem', auth, (req, res) => {
   const { code } = req.body || {};
