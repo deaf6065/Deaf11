@@ -36,9 +36,17 @@
   .caphead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
   .caphead b{font-size:16px;font-weight:800;}
   .caphead a{color:var(--text3);font-size:13px;font-weight:600;}
-  #captions{flex:1;overflow-y:auto;}
-  #captions .flow{font-size:28px;line-height:1.9;font-weight:700;white-space:pre-wrap;}
-  .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--text3);gap:12px;}
+  /* محادثة: فقاعات لكل متحدث */
+  #chat{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-top:4px;}
+  .turn{display:flex;flex-direction:column;gap:3px;max-width:88%;}
+  .turn.s0{align-self:flex-end;align-items:flex-end;}      /* المتحدث الأول — يمين */
+  .turn.s1{align-self:flex-start;align-items:flex-start;}  /* المتحدث الثاني — يسار */
+  .turn .who{font-size:12px;font-weight:700;color:var(--text3);padding:0 8px;}
+  .bub{padding:13px 16px;border-radius:20px;font-size:23px;font-weight:600;line-height:1.7;white-space:pre-wrap;word-wrap:break-word;}
+  .s0 .bub{background:var(--card2);color:var(--text);border-bottom-right-radius:6px;}
+  .s1 .bub{background:var(--accent);color:var(--accent-ink);border-bottom-left-radius:6px;}
+  .bub.interim{opacity:.55;}
+  .empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--text3);gap:12px;}
   .empty .ic{font-size:40px;opacity:.7;}
   .empty p{margin:0;font-size:15px;line-height:1.8;}
   .capfoot{color:var(--text3);font-size:12px;text-align:center;margin-top:8px;}
@@ -87,13 +95,13 @@
 
     <div class="capcard">
       <div class="caphead"><b>النص المباشر</b><a onclick="clearText()">مسح النص ✕</a></div>
-      <div id="captions">
+      <div id="chat">
         <div class="empty" id="empty">
-          <div class="ic">☰</div>
-          <p>سيظهر الكلام هنا عند بدء الاستماع.<br>اضغط «ابدأ الاستماع» للبدء.</p>
+          <div class="ic">💬</div>
+          <p>يظهر كلام كل شخص هنا في فقاعة منفصلة.<br>اضغط «ابدأ الاستماع» للبدء.</p>
         </div>
       </div>
-      <div class="capfoot">النص المحوّل سيظهر في هذه المساحة</div>
+      <div class="capfoot">كلام كل متحدث يظهر ويرتفع تلقائياً ⤴️</div>
     </div>
   </div>
 
@@ -151,7 +159,7 @@ async function redeem(){
 let recording=false, ws, stream, audioCtx, srcNode, procNode;
 let callMode=false;
 let lang='ar';
-const cap=document.getElementById('captions');
+const chat=document.getElementById('chat');
 
 function badge(live){
   const b=document.getElementById('badge');
@@ -226,10 +234,16 @@ async function toggle(){
   };
   ws.onmessage=(ev)=>{
     let d; try{ d=JSON.parse(ev.data); }catch{ return; }
-    if(d.error){ addLine('⚠️ '+d.error); stop(); if(d.error.includes('اشتراك')) checkSub(); return; }
-    if(d.text!==undefined) showText(d.text, d.final);
+    if(d.error){ clearInterim(); addNote('⚠️ '+d.error); stop(); if(d.error.includes('اشتراك')) checkSub(); return; }
+    if(d.final){
+      clearInterim();
+      if(d.segments) d.segments.forEach(s=>appendFinal(s.speaker, s.text));
+      else if(d.text) appendFinal(d.speaker, d.text);
+    } else if(d.text!==undefined){
+      showInterim(d.text, d.speaker);
+    }
   };
-  ws.onerror=()=>{ addLine('⚠️ انقطع الاتصال'); };
+  ws.onerror=()=>{ clearInterim(); addNote('⚠️ انقطع الاتصال'); };
   ws.onclose=()=>{ if(recording) stop(); };
 }
 function stop(){
@@ -240,29 +254,56 @@ function stop(){
   if(ws&&ws.readyState===1) ws.close();
   startUI(false);
 }
-// نص متواصل يتراكم: المثبّت يبقى، والمؤقت يُحدّث في ذيله
-let finalText='';
-function render(interim){
-  cap.innerHTML='';
-  const p=document.createElement('div');
-  p.className='flow';
-  p.textContent = finalText + (interim ? (finalText?'\n':'')+interim : '');
-  cap.appendChild(p);
-  cap.scrollTop=cap.scrollHeight;
+// ===== عرض المحادثة: فقاعة لكل متحدث، ترتفع تلقائياً =====
+let turns=[];                 // [{speaker, bubbleEl}]
+let speakersSeen=new Set();
+let lastSpeaker=null;
+let interimEl=null;
+
+function scrollDown(){ chat.scrollTop=chat.scrollHeight; }
+function hideEmpty(){ const e=document.getElementById('empty'); if(e) e.remove(); }
+
+function newTurn(sp){
+  hideEmpty();
+  const t=document.createElement('div'); t.className='turn s'+(sp%2);
+  if(speakersSeen.size>1){ const w=document.createElement('div'); w.className='who'; w.textContent='متحدث '+(sp+1); t.appendChild(w); }
+  const b=document.createElement('div'); b.className='bub'; t.appendChild(b);
+  chat.appendChild(t);
+  return { speaker:sp, bubbleEl:b, turnEl:t };
 }
-function showText(t, final){
-  if(!t) return;
-  if(final){
-    finalText = (finalText + '\n' + t).trim();
-    if(finalText.length>1200) finalText=finalText.slice(-1200);
-    render('');
-  } else { render(t); }
+function appendFinal(sp, text){
+  if(!text) return;
+  if(sp===undefined||sp===null) sp = (lastSpeaker==null?0:lastSpeaker);
+  speakersSeen.add(sp);
+  let cur=turns[turns.length-1];
+  if(!cur || cur.speaker!==sp){ cur=newTurn(sp); turns.push(cur); }
+  cur.bubbleEl.textContent = (cur.bubbleEl.textContent ? cur.bubbleEl.textContent+' ' : '') + text;
+  lastSpeaker=sp;
+  // لا نخلي المحادثة تطول بلا حدود — نبقي آخر ~50 فقاعة
+  while(turns.length>50){ const old=turns.shift(); old.turnEl.remove(); }
+  scrollDown();
 }
-function addLine(t){ finalText=(finalText+' '+t).trim(); render(''); }
+function showInterim(text, sp){
+  if(!text) return;
+  if(sp===undefined||sp===null) sp = (lastSpeaker==null?0:lastSpeaker);
+  hideEmpty();
+  if(!interimEl){
+    const t=document.createElement('div'); t.className='turn s'+(sp%2);
+    const b=document.createElement('div'); b.className='bub interim'; t.appendChild(b);
+    chat.appendChild(t); interimEl={ turnEl:t, bubbleEl:b, speaker:sp };
+  } else if(interimEl.speaker!==sp){
+    interimEl.turnEl.className='turn s'+(sp%2); interimEl.speaker=sp;
+  }
+  interimEl.bubbleEl.textContent=text;
+  scrollDown();
+}
+function clearInterim(){ if(interimEl){ interimEl.turnEl.remove(); interimEl=null; } }
+function addNote(t){ appendFinal(lastSpeaker==null?0:lastSpeaker, t); }
+
 function clearText(){
-  finalText='';
-  cap.innerHTML='<div class="empty" id="empty"><div class="ic">☰</div>'
-    +'<p>سيظهر الكلام هنا عند بدء الاستماع.<br>اضغط «ابدأ الاستماع» للبدء.</p></div>';
+  turns=[]; speakersSeen=new Set(); lastSpeaker=null; interimEl=null;
+  chat.innerHTML='<div class="empty" id="empty"><div class="ic">💬</div>'
+    +'<p>يظهر كلام كل شخص هنا في فقاعة منفصلة.<br>اضغط «ابدأ الاستماع» للبدء.</p></div>';
 }
 checkSub();
 </script>

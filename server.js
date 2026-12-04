@@ -814,27 +814,22 @@ wss.on('connection', (client, req) => {
         const alt = msg.channel?.alternatives?.[0];
         if (alt && alt.transcript) {
           const isFinal = msg.is_final === true;
-          let out = alt.transcript;      // الافتراضي: نص نظيف بدون تسميات
           const words = alt.words || [];
-          // نضيف اسم المتحدث فقط في النتائج المثبّتة، وفقط لو فيه أكثر من شخص فعلاً
+          // نتيجة مثبّتة مع معلومات متحدثين → نرسلها مقسّمة حسب المتحدث (لعرض المحادثة)
           if (isFinal && words.length && words[0].speaker !== undefined) {
-            // نجمّع الكلمات حسب المتحدث
             let parts = [], curS = words[0].speaker, buf = [];
             for (const w of words) {
               seenSpeakers.add(w.speaker);
-              if (w.speaker !== curS) { parts.push({ s: curS, t: buf.join(' ') }); buf = []; curS = w.speaker; }
+              if (w.speaker !== curS) { parts.push({ speaker: curS, text: buf.join(' ') }); buf = []; curS = w.speaker; }
               buf.push(w.punctuated_word || w.word);
             }
-            parts.push({ s: curS, t: buf.join(' ') });
-            const multi = seenSpeakers.size > 1;   // فيه أكثر من متحدث؟
-            out = parts.map(p => {
-              // نكتب الاسم فقط عند تغيّر المتحدث، وفقط لو فيه عدة متحدثين
-              const label = multi && p.s !== lastSpeaker;
-              lastSpeaker = p.s;
-              return label ? `🗣️ متحدث ${p.s + 1}: ${p.t}` : p.t;
-            }).join('\n').trim();
+            parts.push({ speaker: curS, text: buf.join(' ') });
+            client.send(JSON.stringify({ final: true, segments: parts, speakers: seenSpeakers.size }));
+          } else {
+            // نتيجة مؤقتة (أو بدون معلومات متحدث) — نص مباشر + رقم المتحدث إن وُجد
+            const sp = words[0] && words[0].speaker;
+            client.send(JSON.stringify({ final: isFinal, text: alt.transcript, speaker: sp, speakers: seenSpeakers.size }));
           }
-          client.send(JSON.stringify({ text: out, final: isFinal }));
         }
       } catch {}
     });
