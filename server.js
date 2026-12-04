@@ -17,6 +17,37 @@ const upload = multer({ limits: { fileSize: 25 * 1024 * 1024 } }); // 25MB حد 
 app.use(express.json());
 app.use(express.static('public'));
 
+// ===== إعدادات Telnyx (المكالمات) =====
+const TELNYX_KEY  = (process.env.TELNYX_API_KEY || '').replace(/[^\x21-\x7e]/g, '');
+const TELNYX_CONN = (process.env.TELNYX_CONNECTION_ID || '').trim();
+const TELNYX_FROM = (process.env.TELNYX_NUMBER || '').trim();
+const PUBLIC_URL  = (process.env.PUBLIC_URL || 'https://samea.ipa-ahmad.com').replace(/\/$/, '');
+const callOwner = new Map();   // call_control_id -> username
+const userCall  = new Map();   // username -> call_control_id
+const callFeeds = new Map();   // username -> Set(ws)  (متصفحات المستخدم لعرض النص)
+
+async function telnyx(path, body) {
+  try {
+    const r = await fetch('https://api.telnyx.com/v2' + path, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + TELNYX_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) console.error('Telnyx ' + path + ' -> ' + r.status + ' ' + JSON.stringify(data).slice(0, 300));
+    return { ok: r.ok, status: r.status, data };
+  } catch (e) { console.error('Telnyx fetch err', e.message); return { ok: false, status: 0, data: {} }; }
+}
+function pushFeed(username, obj) {
+  const set = callFeeds.get(username);
+  if (set) for (const ws of set) { try { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); } catch {} }
+}
+function cleanupCall(ccid) {
+  const u = callOwner.get(ccid);
+  callOwner.delete(ccid);
+  if (u) { userCall.delete(u); pushFeed(u, { status: 'ended' }); }
+}
+
 // ---------- أدوات مساعدة ----------
 function sign(user) {
   return jwt.sign({ id: user.id, username: user.username, role: user.role }, SECRET, { expiresIn: '30d' });
@@ -158,11 +189,105 @@ app.get('/api/admin/codes', auth, adminOnly, (req, res) => {
   res.json(db.prepare('SELECT * FROM codes ORDER BY id DESC LIMIT 200').all());
 });
 
+// ================= المكالمات عبر Telnyx =================
+// بدء مكالمة: السيرفر يتصل بالطرف الثاني، Telnyx يفرّغ الكلام ويرسله لنا
+app.post('/api/call/start', auth, async (req, res) => {
+  if (!activeSub(req.user.username)) return res.status(402).json({ error: 'اشتراكك منتهي. فعّل كود للمتابعة.' });
+  if (!TELNYX_KEY || !TELNYX_CONN || !TELNYX_FROM)
+    return res.status(503).json({ error: 'المكالمات غير مفعّلة بعد (أضف مفاتيح Telnyx في الخادم).' });
+  let to = (req.body?.to || '').replace(/[^\d+]/g, '');
+  if (!to) return res.status(400).json({ error: 'اكتب رقم صحيح' });
+  if (!to.startsWith('+')) { to = to.startsWith('00') ? '+' + to.slice(2) : to.startsWith('0') ? '+966' + to.slice(1) : '+' + to; }
+  // أنهِ أي مكالمة سابقة لنفس المستخدم
+  const prev = userCall.get(req.user.username);
+  if (prev) { telnyx(`/calls/${prev}/actions/hangup`, {}); cleanupCall(prev); }
+  const r = await telnyx('/calls', {
+    connection_id: TELNYX_CONN, to, from: TELNYX_FROM,
+    webhook_url: PUBLIC_URL + '/telnyx/webhook',
+    timeout_secs: 30,
+  });
+  if (!r.ok) return res.status(502).json({ error: r.data?.errors?.[0]?.detail || 'فشل بدء المكالمة' });
+  const ccid = r.data?.data?.call_control_id;
+  if (!ccid) return res.status(502).json({ error: 'ما رجّع Telnyx معرّف المكالمة' });
+  callOwner.set(ccid, req.user.username);
+  userCall.set(req.user.username, ccid);
+  res.json({ ok: true, to });
+});
+
+// نطق رد داخل المكالمة (يُسمع للطرف الثاني)
+app.post('/api/call/say', auth, async (req, res) => {
+  const ccid = userCall.get(req.user.username);
+  if (!ccid) return res.status(400).json({ error: 'ما فيه مكالمة شغّالة' });
+  const text = (req.body?.text || '').trim();
+  if (!text) return res.status(400).json({ error: 'اكتب شيئاً' });
+  const r = await telnyx(`/calls/${ccid}/actions/speak`, {
+    payload: text,
+    voice: process.env.TELNYX_VOICE || 'female',
+    language: process.env.TELNYX_TTS_LANG || 'arb',
+  });
+  if (!r.ok) return res.status(502).json({ error: 'فشل النطق' });
+  res.json({ ok: true });
+});
+
+// إنهاء المكالمة
+app.post('/api/call/hangup', auth, async (req, res) => {
+  const ccid = userCall.get(req.user.username);
+  if (ccid) { await telnyx(`/calls/${ccid}/actions/hangup`, {}); cleanupCall(ccid); }
+  res.json({ ok: true });
+});
+
+// استقبال أحداث Telnyx (يجب ضبط رابط الـ webhook في لوحة Telnyx على هذا العنوان)
+app.post('/telnyx/webhook', (req, res) => {
+  res.sendStatus(200); // رد سريع مطلوب
+  try {
+    const ev = req.body?.data; if (!ev) return;
+    const type = ev.event_type;
+    const ccid = ev.payload?.call_control_id;
+    if (type === 'call.answered') {
+      // ابدأ التفريغ المباشر بالعربي
+      telnyx(`/calls/${ccid}/actions/transcription_start`, {
+        language: process.env.TELNYX_STT_LANG || 'ar',
+        transcription_engine: process.env.TELNYX_STT_ENGINE || 'B',
+        transcription_tracks: 'inbound',   // كلام الطرف الثاني فقط
+      });
+      const u = callOwner.get(ccid); if (u) pushFeed(u, { status: 'answered' });
+    } else if (type === 'call.transcription') {
+      const td = ev.payload?.transcription_data || {};
+      const t = td.transcript;
+      const u = callOwner.get(ccid);
+      if (u && t) pushFeed(u, { text: t, final: td.is_final !== false });
+    } else if (type === 'call.hangup') {
+      cleanupCall(ccid);
+    } else if (type === 'call.speak.ended') {
+      // لا شيء
+    }
+  } catch (e) { console.error('telnyx webhook err', e.message); }
+});
+
 // ================= البث المباشر عبر Deepgram =================
 // العميل يفتح WebSocket على /stream?token=... ، نتحقق من الاشتراك،
 // ثم نمرّر الصوت إلى Deepgram ونرجّع النص لحظياً.
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/stream' });
+const wss = new WebSocketServer({ noServer: true });        // التسميات (صوت الجوال)
+const wssCall = new WebSocketServer({ noServer: true });    // عرض نص المكالمة
+// توجيه ترقية WebSocket حسب المسار
+server.on('upgrade', (req, socket, head) => {
+  let pathname = '/';
+  try { pathname = new URL(req.url, 'http://x').pathname; } catch {}
+  if (pathname === '/stream') wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req));
+  else if (pathname === '/callfeed') wssCall.handleUpgrade(req, socket, head, ws => wssCall.emit('connection', ws, req));
+  else socket.destroy();
+});
+// متصفح المستخدم يفتح /callfeed لاستقبال نص المكالمة لحظياً
+wssCall.on('connection', (client, req) => {
+  let user;
+  try { user = jwt.verify(new URL(req.url, 'http://x').searchParams.get('token') || '', SECRET); }
+  catch { return client.close(); }
+  const uname = user.username;
+  if (!callFeeds.has(uname)) callFeeds.set(uname, new Set());
+  callFeeds.get(uname).add(client);
+  client.on('close', () => { const s = callFeeds.get(uname); if (s) { s.delete(client); if (!s.size) callFeeds.delete(uname); } });
+});
 
 wss.on('connection', (client, req) => {
   // تحقّق من الجلسة والاشتراك

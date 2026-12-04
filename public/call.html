@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>سمع — مكالمة</title>
+<style>
+  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --rec:#ef4444; --me:#22c55e; --text:#e8ecf5; --muted:#8a93a8; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
+  body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); }
+  header { padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222a44; }
+  header b { font-size:17px; }
+  header a { color:var(--muted); font-size:13px; text-decoration:none; margin-left:14px; }
+
+  /* شريط الاتصال */
+  .dial { padding:14px 16px; border-bottom:1px solid #222a44; display:flex; gap:8px; }
+  #num { flex:1; padding:14px; border-radius:14px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:18px; text-align:left; direction:ltr; }
+  #callBtn { padding:14px 20px; border:0; border-radius:14px; background:var(--me); color:#fff; font-size:16px; font-weight:700; white-space:nowrap; }
+  #callBtn.incall { background:var(--rec); }
+  #status { padding:6px 16px; font-size:13px; color:var(--muted); min-height:20px; }
+
+  /* نص المكالمة */
+  #heard { flex:1; overflow-y:auto; padding:18px; }
+  #heard .label { color:var(--muted); font-size:13px; margin-bottom:8px; }
+  #heard .flow { font-size:28px; line-height:1.8; font-weight:600; white-space:pre-wrap; }
+
+  /* الرد */
+  footer { border-top:1px solid #222a44; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .quick { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .quick button { padding:8px 14px; border:1px solid #2a3252; border-radius:20px; background:transparent; color:var(--text); font-size:14px; }
+  .inrow { display:flex; gap:8px; }
+  #reply { flex:1; padding:14px; border-radius:14px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:17px; }
+  #send { padding:14px 20px; border:0; border-radius:14px; background:var(--accent); color:#fff; font-size:16px; font-weight:700; }
+  #send:disabled, #reply:disabled { opacity:.45; }
+
+  #gate { position:fixed; inset:0; background:var(--bg); display:none; place-items:center; padding:24px; text-align:center; z-index:40; }
+  #gate .box{max-width:340px}
+  #gate input{width:100%;padding:13px;margin:10px 0;border-radius:12px;border:1px solid #2a3252;background:#0e1424;color:var(--text);font-size:16px;text-align:center}
+  #gate button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600}
+</style>
+</head>
+<body>
+  <header>
+    <b>📞 مكالمة</b>
+    <div>
+      <a href="/app.html">تسميات</a>
+      <a href="/talk.html">محادثة</a>
+      <a onclick="clearAll()">مسح</a>
+      <a onclick="logout()">خروج</a>
+    </div>
+  </header>
+
+  <div class="dial">
+    <input id="num" type="tel" inputmode="tel" placeholder="05xxxxxxxx" enterkeyhint="go">
+    <button id="callBtn" onclick="toggleCall()">اتصل</button>
+  </div>
+  <div id="status"></div>
+
+  <div id="heard">
+    <div class="label">👂 كلام الطرف الثاني:</div>
+    <div class="flow" id="flow" style="color:var(--muted);font-weight:400">اكتب الرقم واضغط «اتصل»…</div>
+  </div>
+
+  <footer>
+    <div class="quick" id="quick"></div>
+    <div class="inrow">
+      <input id="reply" placeholder="اكتب ردّك ليُنطق للطرف الثاني…" enterkeyhint="send" disabled>
+      <button id="send" onclick="say()" disabled>🔊 رد</button>
+    </div>
+  </footer>
+
+  <div id="gate"><div class="box">
+    <h2>🔒 اشتراكك منتهي</h2>
+    <input id="code" placeholder="SAMEA-XXXX-XXXX">
+    <button onclick="redeem()">تفعيل</button>
+    <p id="gerr" style="color:#f87171;min-height:18px"></p>
+    <a onclick="logout()" style="color:var(--muted);font-size:13px">خروج</a>
+  </div></div>
+
+<script>
+const token=localStorage.getItem('token');
+if(!token) location.href='/';
+const H={'Authorization':'Bearer '+token};
+const HJ={...H,'Content-Type':'application/json'};
+function logout(){ localStorage.clear(); location.href='/'; }
+
+const QUICK=['نعم','لا','شكراً','لحظة من فضلك','ممكن تعيد؟','أنا من ذوي الإعاقة السمعية، تكلّم بوضوح'];
+const qd=document.getElementById('quick');
+QUICK.forEach(t=>{ const b=document.createElement('button'); b.textContent=t; b.onclick=()=>{document.getElementById('reply').value=t; say();}; qd.appendChild(b); });
+
+async function checkSub(){
+  const r=await fetch('/api/me',{headers:H});
+  if(r.status===401){ logout(); return false; }
+  const d=await r.json();
+  if(!d.active){ document.getElementById('gate').style.display='grid'; return false; }
+  document.getElementById('gate').style.display='none'; return true;
+}
+async function redeem(){
+  const ge=document.getElementById('gerr'); ge.textContent='';
+  const r=await fetch('/api/redeem',{method:'POST',headers:HJ,body:JSON.stringify({code:document.getElementById('code').value})});
+  const d=await r.json(); if(!r.ok){ge.textContent=d.error;return;} checkSub();
+}
+
+// ===== عرض النص =====
+const flow=document.getElementById('flow');
+let finalText='';
+function render(interim){
+  flow.style.color='var(--text)'; flow.style.fontWeight='600';
+  flow.textContent=finalText+(interim?(finalText?'\n':'')+interim:'');
+  document.getElementById('heard').scrollTop=1e9;
+}
+function showText(t,final){
+  if(!t) return;
+  if(final){ finalText=(finalText+'\n'+t).trim(); if(finalText.length>2000)finalText=finalText.slice(-2000); render(''); }
+  else render(t);
+}
+function clearAll(){ finalText=''; flow.textContent='…'; }
+function setStatus(s){ document.getElementById('status').textContent=s; }
+
+// ===== WebSocket لاستقبال نص المكالمة =====
+let feed, inCall=false;
+function openFeed(){
+  const proto=location.protocol==='https:'?'wss':'ws';
+  feed=new WebSocket(`${proto}://${location.host}/callfeed?token=${encodeURIComponent(token)}`);
+  feed.onmessage=(ev)=>{
+    let d; try{d=JSON.parse(ev.data);}catch{return;}
+    if(d.status==='answered'){ setStatus('✅ تم الرد — يستمع ويكتب…'); }
+    else if(d.status==='ended'){ setStatus('انتهت المكالمة'); endUI(); }
+    else if(d.text!==undefined){ showText(d.text,d.final); }
+  };
+  feed.onclose=()=>{ /* نعيد الفتح لو ضروري */ };
+}
+
+async function toggleCall(){
+  if(inCall){ await hangup(); return; }
+  if(!(await checkSub())) return;
+  const to=document.getElementById('num').value.trim();
+  if(!to){ setStatus('اكتب رقم أول'); return; }
+  setStatus('⏳ يتصل…');
+  const r=await fetch('/api/call/start',{method:'POST',headers:HJ,body:JSON.stringify({to})});
+  const d=await r.json();
+  if(!r.ok){ setStatus('⚠️ '+(d.error||'فشل الاتصال')); return; }
+  startUI();
+}
+async function hangup(){
+  await fetch('/api/call/hangup',{method:'POST',headers:H});
+  setStatus('أنهيت المكالمة'); endUI();
+}
+async function say(){
+  const el=document.getElementById('reply'); const t=el.value.trim(); if(!t) return;
+  el.value='';
+  const r=await fetch('/api/call/say',{method:'POST',headers:HJ,body:JSON.stringify({text:t})});
+  if(!r.ok){ const d=await r.json().catch(()=>({})); setStatus('⚠️ '+(d.error||'فشل النطق')); }
+}
+function startUI(){
+  inCall=true; finalText=''; flow.textContent='';
+  const b=document.getElementById('callBtn'); b.textContent='إنهاء'; b.classList.add('incall');
+  document.getElementById('reply').disabled=false; document.getElementById('send').disabled=false;
+}
+function endUI(){
+  inCall=false;
+  const b=document.getElementById('callBtn'); b.textContent='اتصل'; b.classList.remove('incall');
+  document.getElementById('reply').disabled=true; document.getElementById('send').disabled=true;
+}
+document.getElementById('reply').addEventListener('keydown',e=>{if(e.key==='Enter')say();});
+document.getElementById('num').addEventListener('keydown',e=>{if(e.key==='Enter')toggleCall();});
+
+checkSub(); openFeed();
+</script>
+</body>
+</html>
