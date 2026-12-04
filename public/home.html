@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>سمع</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/ios.css">
+</head>
+<body>
+  <div class="ios-nav">
+    <div class="row">
+      <div>
+        <h1>سمع</h1>
+        <div class="sub" id="greet">أهلاً بك</div>
+      </div>
+      <div class="act">
+        <button class="icon-btn" onclick="location.href='/phrases.html'" title="عباراتي">✏️</button>
+        <button class="icon-btn" onclick="logout()" title="خروج">⏻</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="ios-wrap">
+    <a class="feat big" href="/app.html" style="background:linear-gradient(135deg,#0a84ff,#0a3aa0)">
+      <div class="em">👂</div>
+      <div>
+        <div class="nm">التسميات المباشرة</div>
+        <div class="ds">يسمع الكلام حولك ويكتبه لك فوراً</div>
+      </div>
+    </a>
+
+    <div class="group-title">أدواتك</div>
+    <div class="feat-grid">
+      <a class="feat" href="/speak.html" style="background:linear-gradient(135deg,#30d9c8,#0a8f84)">
+        <div class="em">🗣️</div>
+        <div><div class="nm">تكلم</div><div class="ds">اكتب ← صوت مسموع</div></div>
+      </a>
+      <a class="feat" href="/understand.html" style="background:linear-gradient(135deg,#bf5af2,#7a2bd0)">
+        <div class="em">📝</div>
+        <div><div class="nm">افهم الصوت</div><div class="ds">رسالة صوتية ← نص</div></div>
+      </a>
+      <a class="feat" href="/whatsapp.html" style="background:linear-gradient(135deg,#30d158,#13833a)">
+        <div class="em">💚</div>
+        <div><div class="nm">واتساب</div><div class="ds">اكتب ← صوت ترسله</div></div>
+      </a>
+      <a class="feat" href="/talk.html" style="background:linear-gradient(135deg,#5e5ce6,#3634a3)">
+        <div class="em">💬</div>
+        <div><div class="nm">محادثة</div><div class="ds">حوار بالكتابة</div></div>
+      </a>
+    </div>
+
+    <div class="group-title">حسابي</div>
+    <div class="inset">
+      <a class="row" href="/phrases.html">
+        <div class="ic" style="background:#3a2a0a">✏️</div>
+        <div class="tx"><b>عباراتي السريعة</b><small>عدّل العبارات الجاهزة</small></div>
+        <div class="chev">‹</div>
+      </a>
+      <div class="row" id="subRow">
+        <div class="ic" style="background:#0a2a3a">⭐</div>
+        <div class="tx"><b>الاشتراك</b><small id="subInfo">—</small></div>
+      </div>
+    </div>
+
+    <p class="center muted" style="margin-top:22px;font-size:12px">سمع — مساعدك السمعي بالعربي 👂</p>
+  </div>
+
+  <!-- شريط التنقّل -->
+  <nav class="tabbar">
+    <a class="on" href="/home.html"><span class="ti">🏠</span>الرئيسية</a>
+    <a href="/app.html"><span class="ti">👂</span>تسميات</a>
+    <a href="/speak.html"><span class="ti">🗣️</span>تكلم</a>
+    <a href="/understand.html"><span class="ti">📝</span>افهم</a>
+    <a href="/whatsapp.html"><span class="ti">💚</span>واتساب</a>
+  </nav>
+
+<script>
+const token=localStorage.getItem('token');
+if(!token) location.href='/';
+const H={'Authorization':'Bearer '+token};
+function logout(){ localStorage.clear(); location.href='/'; }
+
+(async function(){
+  try{
+    const r=await fetch('/api/me',{headers:H});
+    if(r.status===401){ logout(); return; }
+    const d=await r.json();
+    if(d.username) document.getElementById('greet').textContent='أهلاً، '+d.username+' 👋';
+    const info=document.getElementById('subInfo');
+    if(d.role==='admin'){ info.textContent='حساب أدمن'; }
+    else if(!d.subs_enforced){ info.textContent='مفتوح — تجربة مجانية 🎉'; }
+    else if(d.active && d.expires){ info.textContent='ساري — متبقٍ '+Math.ceil((d.expires-Date.now())/86400000)+' يوم'; }
+    else { info.textContent='منتهي — فعّل اشتراك'; document.getElementById('subRow').onclick=()=>location.href='/subscribe.html'; document.getElementById('subRow').style.cursor='pointer'; }
+  }catch(e){}
+})();
+</script>
+<script src="/appcheck.js"></script>
+</body>
+</html>
