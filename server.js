@@ -27,6 +27,31 @@ function cfg(key) {
 function setCfg(key, value) {
   db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
 }
+
+// ===== مفاتيح Deepgram (محرك التفريغ) — إدارة متعددة مع تبديل تلقائي =====
+// نخزّنها كمصفوفة JSON في جدول الإعدادات، وكل مفتاح: {id, key, note, dead, err}
+function dgKeysRaw() {
+  try { const r = JSON.parse(cfg('DEEPGRAM_KEYS') || '[]'); if (Array.isArray(r)) return r; } catch {}
+  return [];
+}
+function dgKeysSave(arr) { setCfg('DEEPGRAM_KEYS', JSON.stringify(arr)); }
+// المفاتيح الصالحة للاستخدام (غير المعطّلة)، وإلا نرجع لمفتاح .env كخيار أخير
+function dgUsableKeys() {
+  const arr = dgKeysRaw().filter(k => k && k.key && !k.dead)
+    .map(k => ({ id: k.id, key: String(k.key).replace(/[^\x21-\x7e]/g, '') }))
+    .filter(k => k.key);
+  if (arr.length) return arr;
+  const envKey = (process.env.DEEPGRAM_API_KEY || '').replace(/[^\x21-\x7e]/g, '');
+  return envKey ? [{ id: 'env', key: envKey }] : [];
+}
+// نعلّم مفتاحاً بأنه منتهي (رصيد خلص / غير صالح) حتى يتخطّاه التبديل التلقائي
+function dgMarkDead(id, err) {
+  if (!id || id === 'env') return;
+  const arr = dgKeysRaw();
+  const k = arr.find(x => x && x.id === id);
+  if (k) { k.dead = true; k.err = err; k.deadAt = Date.now(); dgKeysSave(arr); }
+}
+function dgNewId() { return Math.random().toString(36).slice(2, 10); }
 const telnyxKey  = () => cfg('TELNYX_API_KEY').replace(/[^\x21-\x7e]/g, '');
 const telnyxConn = () => cfg('TELNYX_CONNECTION_ID').trim();
 const telnyxFrom = () => cfg('TELNYX_NUMBER').trim();
@@ -236,6 +261,57 @@ app.get('/api/admin/telnyx-check', auth, adminOnly, async (req, res) => {
   } catch (e) { res.json({ ok: false, msg: 'تعذّر الاتصال بـ Telnyx' }); }
 });
 
+// ================= إدارة مفاتيح Deepgram من لوحة التحكم =================
+// عرض قائمة المفاتيح (مُقنّعة — لا نرجّع المفتاح كاملاً)
+app.get('/api/admin/deepgram', auth, adminOnly, (req, res) => {
+  const arr = dgKeysRaw();
+  const envKey = (process.env.DEEPGRAM_API_KEY || '').replace(/[^\x21-\x7e]/g, '');
+  res.json({
+    keys: arr.map(k => ({
+      id: k.id,
+      hint: k.key ? '•••• ' + String(k.key).slice(-4) : '',
+      note: k.note || '',
+      dead: !!k.dead,
+      err: k.err || '',
+    })),
+    env_fallback: arr.filter(k => k && k.key && !k.dead).length === 0 && !!envKey,
+  });
+});
+
+// إضافة مفتاح جديد (يُفحَص قبل الحفظ)
+app.post('/api/admin/deepgram', auth, adminOnly, async (req, res) => {
+  const raw = (req.body?.key || '').replace(/[^\x21-\x7e]/g, '');
+  const note = (req.body?.note || '').toString().slice(0, 40);
+  if (!raw) return res.status(400).json({ ok: false, msg: 'الصق المفتاح أولاً' });
+  const arr = dgKeysRaw();
+  if (arr.some(k => k.key === raw)) return res.json({ ok: false, msg: 'المفتاح موجود مسبقاً' });
+  // اختبر صلاحية المفتاح عبر واجهة Deepgram
+  let valid = null, vmsg = '';
+  try {
+    const r = await fetch('https://api.deepgram.com/v1/projects', { headers: { Authorization: 'Token ' + raw } });
+    valid = r.ok; vmsg = r.ok ? 'صالح ✅' : ('غير صالح (' + r.status + ')');
+  } catch { vmsg = 'تعذّر الفحص (حُفظ على أي حال)'; }
+  arr.push({ id: dgNewId(), key: raw, note, dead: false, err: '', addedAt: Date.now() });
+  dgKeysSave(arr);
+  res.json({ ok: true, valid, msg: 'أُضيف المفتاح — ' + vmsg });
+});
+
+// حذف مفتاح
+app.post('/api/admin/deepgram/delete', auth, adminOnly, (req, res) => {
+  const id = (req.body?.id || '').toString();
+  dgKeysSave(dgKeysRaw().filter(k => k.id !== id));
+  res.json({ ok: true });
+});
+
+// إعادة تفعيل مفتاح مُعطّل (مثلاً بعد تعبئة رصيد)
+app.post('/api/admin/deepgram/enable', auth, adminOnly, (req, res) => {
+  const id = (req.body?.id || '').toString();
+  const arr = dgKeysRaw();
+  const k = arr.find(x => x.id === id);
+  if (k) { k.dead = false; k.err = ''; dgKeysSave(arr); }
+  res.json({ ok: true });
+});
+
 // ================= المكالمات عبر Telnyx =================
 // بدء مكالمة: السيرفر يتصل بالطرف الثاني، Telnyx يفرّغ الكلام ويرسله لنا
 app.post('/api/call/start', auth, async (req, res) => {
@@ -350,10 +426,10 @@ wss.on('connection', (client, req) => {
     client.send(JSON.stringify({ error: 'اشتراكك منتهي' }));
     return client.close();
   }
-  // ننظّف المفتاح من أي حرف غير صالح (سطر جديد/مسافة/رمز مخفي) حتى لا ينهار السيرفر
-  const key = (process.env.DEEPGRAM_API_KEY || '').replace(/[^\x21-\x7e]/g, '');
-  if (!key) {
-    client.send(JSON.stringify({ error: 'محرك التفريغ غير مفعّل (أضف DEEPGRAM_API_KEY).' }));
+  // مفاتيح Deepgram مع تبديل تلقائي عند انتهاء الرصيد أو بطلان المفتاح
+  const keys = dgUsableKeys();
+  if (!keys.length) {
+    client.send(JSON.stringify({ error: 'محرك التفريغ غير مفعّل (أضف مفتاح Deepgram من لوحة التحكم).' }));
     return client.close();
   }
 
@@ -364,79 +440,102 @@ wss.on('connection', (client, req) => {
     + '&smart_format=true&punctuate=true&diarize=true'   // diarize = تفريق المتكلمين
     + '&endpointing=800&utterance_end_ms=1200&no_delay=true'   // تدفّق متواصل بدون تقطيع
     + '&encoding=linear16&sample_rate=16000&channels=1';
-  const dg = new WebSocket(dgUrl, { headers: { Authorization: 'Token ' + key } });
 
+  let dg = null;
   let dgOpen = false;
+  let attempt = 0;        // أي مفتاح نجرّبه الآن
   let bytesIn = 0;        // كم بايت صوت وصلنا من المتصفح
   let bytesToDg = 0;      // كم بايت أرسلنا إلى Deepgram
   let dgMsgs = 0;         // كم رسالة رجّعها Deepgram
   const queue = [];
   // كل 8 ثوانٍ نرسل نبضة إبقاء حتى لا يغلق Deepgram الاتصال عند الصمت
   const keepAlive = setInterval(() => {
-    if (dgOpen && dg.readyState === 1) dg.send(JSON.stringify({ type: 'KeepAlive' }));
+    if (dgOpen && dg && dg.readyState === 1) dg.send(JSON.stringify({ type: 'KeepAlive' }));
   }, 8000);
-  dg.on('open', () => {
-    dgOpen = true;
-    console.log('DG open ✓ queued=' + queue.length);
-    queue.forEach(b => { dg.send(b); bytesToDg += b.length || 0; });
-    queue.length = 0;
-  });
-  dg.on('message', (data) => {
-    dgMsgs++;
-    try {
-      const msg = JSON.parse(data.toString());
-      // سجّل أي رسالة ليست نصاً (Metadata / Error / UtteranceEnd) لمعرفة السبب
-      if (msg.type && msg.type !== 'Results') console.log('DG msg type=' + msg.type + ' ' + JSON.stringify(msg).slice(0, 300));
-      const alt = msg.channel?.alternatives?.[0];
-      if (alt && alt.transcript) {
-        // نبني النص مع رقم المتحدث لو توفّر
-        let out = alt.transcript;
-        const words = alt.words || [];
-        if (words.length && words[0].speaker !== undefined) {
-          // نجمّع الكلمات حسب المتحدث
-          let parts = [], cur = words[0].speaker, buf = [];
-          for (const w of words) {
-            if (w.speaker !== cur) { parts.push({ s: cur, t: buf.join(' ') }); buf = []; cur = w.speaker; }
-            buf.push(w.punctuated_word || w.word);
-          }
-          parts.push({ s: cur, t: buf.join(' ') });
-          out = parts.map(p => `🗣️ متحدث ${p.s + 1}: ${p.t}`).join('\n');
-        }
-        client.send(JSON.stringify({ text: out, final: msg.is_final === true }));
-      }
-    } catch {}
-  });
-  // لو رفض Deepgram الاتصال (مفتاح غلط/منتهي) نلتقط رد HTTP ونبيّن السبب
-  dg.on('unexpected-response', (reqo, resp) => {
-    let body = '';
-    resp.on('data', d => body += d.toString());
-    resp.on('end', () => {
-      console.error('Deepgram rejected:', resp.statusCode, body);
+
+  function connectDg() {
+    if (attempt >= keys.length) {   // جرّبنا كل المفاتيح وكلها منتهية
       clearInterval(keepAlive);
-      let msg = 'محرك التفريغ رفض الاتصال';
-      if (resp.statusCode === 401 || resp.statusCode === 403) msg = 'مفتاح التفريغ غير صالح — جدّد المفتاح';
-      else if (resp.statusCode === 402) msg = 'رصيد التفريغ منتهي — جدّد الاشتراك في Deepgram';
-      try { client.send(JSON.stringify({ error: msg })); } catch {}
+      try { client.send(JSON.stringify({ error: 'كل مفاتيح التفريغ منتهية — أضف أو جدّد مفتاحاً من لوحة التحكم' })); } catch {}
       try { client.close(); } catch {}
+      return;
+    }
+    const curKey = keys[attempt];
+    dgOpen = false;
+    dg = new WebSocket(dgUrl, { headers: { Authorization: 'Token ' + curKey.key } });
+
+    dg.on('open', () => {
+      dgOpen = true;
+      console.log(`DG open ✓ key#${attempt + 1}/${keys.length} queued=${queue.length}`);
+      queue.forEach(b => { dg.send(b); bytesToDg += b.length || 0; });
+      queue.length = 0;
     });
-  });
-  dg.on('error', (e) => { console.error('Deepgram error:', e.message); clearInterval(keepAlive); try { client.send(JSON.stringify({ error: 'انقطع محرك التفريغ' })); } catch {} });
-  dg.on('close', (code, reason) => {
-    console.error(`Deepgram closed: ${code} reason="${reason.toString()}" | صوت وصلنا=${bytesIn}بايت أرسلنا=${bytesToDg} رسائل=${dgMsgs}`);
-    clearInterval(keepAlive);
-    try { client.close(); } catch {}
-  });
+
+    dg.on('message', (data) => {
+      dgMsgs++;
+      try {
+        const msg = JSON.parse(data.toString());
+        // سجّل أي رسالة ليست نصاً (Metadata / Error / UtteranceEnd) لمعرفة السبب
+        if (msg.type && msg.type !== 'Results') console.log('DG msg type=' + msg.type + ' ' + JSON.stringify(msg).slice(0, 300));
+        const alt = msg.channel?.alternatives?.[0];
+        if (alt && alt.transcript) {
+          // نبني النص مع رقم المتحدث لو توفّر
+          let out = alt.transcript;
+          const words = alt.words || [];
+          if (words.length && words[0].speaker !== undefined) {
+            // نجمّع الكلمات حسب المتحدث
+            let parts = [], curS = words[0].speaker, buf = [];
+            for (const w of words) {
+              if (w.speaker !== curS) { parts.push({ s: curS, t: buf.join(' ') }); buf = []; curS = w.speaker; }
+              buf.push(w.punctuated_word || w.word);
+            }
+            parts.push({ s: curS, t: buf.join(' ') });
+            out = parts.map(p => `🗣️ متحدث ${p.s + 1}: ${p.t}`).join('\n');
+          }
+          client.send(JSON.stringify({ text: out, final: msg.is_final === true }));
+        }
+      } catch {}
+    });
+
+    // لو رفض Deepgram الاتصال (مفتاح غلط/رصيد منتهي) نعلّمه وننتقل للتالي تلقائياً
+    dg.on('unexpected-response', (reqo, resp) => {
+      let body = '';
+      resp.on('data', d => body += d.toString());
+      resp.on('end', () => {
+        const sc = resp.statusCode;
+        console.error(`Deepgram rejected key#${attempt + 1}:`, sc, body.slice(0, 200));
+        if (sc === 401 || sc === 402 || sc === 403) {
+          dgMarkDead(curKey.id, sc === 402 ? '402 رصيد منتهي' : sc + ' مفتاح غير صالح');
+          attempt++;
+          try { dg.removeAllListeners(); dg.close(); } catch {}
+          connectDg();    // ← التبديل التلقائي للمفتاح التالي
+        } else {
+          clearInterval(keepAlive);
+          try { client.send(JSON.stringify({ error: 'محرك التفريغ رفض الاتصال (' + sc + ')' })); } catch {}
+          try { client.close(); } catch {}
+        }
+      });
+    });
+
+    dg.on('error', (e) => { console.error('Deepgram error:', e.message); });
+    dg.on('close', (code, reason) => {
+      console.error(`Deepgram closed key#${attempt + 1}: ${code} reason="${reason.toString()}" | صوت=${bytesIn} أرسلنا=${bytesToDg} رسائل=${dgMsgs}`);
+    });
+  }
+
+  connectDg();
 
   // صوت من المتصفح -> Deepgram
   client.on('message', (chunk) => {
     const len = chunk.length || 0;
     bytesIn += len;
-    if (dgOpen) { dg.send(chunk); bytesToDg += len; } else queue.push(chunk);
+    if (dgOpen && dg && dg.readyState === 1) { dg.send(chunk); bytesToDg += len; }
+    else queue.push(chunk);   // نخزّن الصوت ريثما يفتح اتصال أحد المفاتيح
   });
   client.on('close', () => {
-    console.log(`Client closed | صوت وصلنا=${bytesIn}بايت أرسلنا لـDG=${bytesToDg} رسائل DG=${dgMsgs}`);
+    console.log(`Client closed | صوت=${bytesIn} أرسلنا=${bytesToDg} رسائل=${dgMsgs}`);
     clearInterval(keepAlive);
-    try { dg.close(); } catch {}
+    try { dg && dg.close(); } catch {}
   });
 });
 

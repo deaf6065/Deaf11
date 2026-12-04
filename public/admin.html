@@ -63,6 +63,21 @@
   </div>
 
   <div class="card">
+    <h2>🎙️ مفاتيح التفريغ (Deepgram)</h2>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 10px">
+      أضف أكثر من مفتاح. يُستخدم الأول، ولمّا يخلص رصيده ينتقل التطبيق للتالي <b>تلقائياً</b>.
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="dgKey" placeholder="مفتاح Deepgram الجديد" autocapitalize="off">
+      <input id="dgNote" placeholder="اسم للتمييز (اختياري) — مثل: حساب ١" autocapitalize="off">
+      <div class="row"><button class="ok" onclick="addDg()">➕ أضف مفتاح</button></div>
+      <p id="dgMsg" style="font-size:13px;min-height:18px;margin:4px 0 0"></p>
+    </div>
+    <table style="margin-top:12px"><thead><tr><th>المفتاح</th><th>الاسم</th><th>الحالة</th><th></th></tr></thead>
+    <tbody id="dgList"></tbody></table>
+  </div>
+
+  <div class="card">
     <h2>👥 المستخدمون</h2>
     <table><thead><tr><th>#</th><th>المستخدم</th><th>النوع</th><th>الاشتراك</th><th></th></tr></thead>
     <tbody id="users"></tbody></table>
@@ -95,6 +110,42 @@ async function delUser(id){
   if(!confirm('حذف المستخدم؟')) return;
   await fetch('/api/admin/users/'+id,{method:'DELETE',headers:H}); load();
 }
+async function loadDg(){
+  const r=await fetch('/api/admin/deepgram',{headers:H});
+  if(!r.ok) return;
+  const d=await r.json();
+  const rows=(d.keys||[]).map(k=>{
+    const st=k.dead
+      ?`<span class="badge off">منتهي${k.err?(' · '+k.err):''}</span>`
+      :`<span class="badge on">نشط</span>`;
+    const reon=k.dead?`<button class="del" style="background:#1f5134" onclick="enableDg('${k.id}')">تفعيل</button> `:'';
+    return `<tr><td style="font-family:monospace">${k.hint}</td><td>${k.note||'—'}</td><td>${st}</td><td>${reon}<button class="del" onclick="delDg('${k.id}')">حذف</button></td></tr>`;
+  }).join('');
+  document.getElementById('dgList').innerHTML = rows ||
+    (d.env_fallback
+      ? '<tr><td colspan="4" style="color:var(--muted)">يُستخدم المفتاح من ملف الإعداد (.env). أضف مفاتيح هنا لإدارتها من اللوحة.</td></tr>'
+      : '<tr><td colspan="4" style="color:#f87171">لا يوجد أي مفتاح — التفريغ متوقف.</td></tr>');
+}
+async function addDg(){
+  const msg=document.getElementById('dgMsg'); msg.style.color='var(--muted)'; msg.textContent='جارٍ الإضافة والفحص…';
+  const key=document.getElementById('dgKey').value.trim();
+  const note=document.getElementById('dgNote').value.trim();
+  if(!key){ msg.style.color='#f87171'; msg.textContent='الصق المفتاح أولاً'; return; }
+  const r=await fetch('/api/admin/deepgram',{method:'POST',headers:H,body:JSON.stringify({key,note})});
+  const d=await r.json();
+  msg.style.color=d.ok?(d.valid===false?'#fbbf24':'#4ade80'):'#f87171';
+  msg.textContent=d.msg||(d.ok?'تم':'فشل');
+  if(d.ok){ document.getElementById('dgKey').value=''; document.getElementById('dgNote').value=''; loadDg(); }
+}
+async function delDg(id){
+  if(!confirm('حذف هذا المفتاح؟')) return;
+  await fetch('/api/admin/deepgram/delete',{method:'POST',headers:H,body:JSON.stringify({id})});
+  loadDg();
+}
+async function enableDg(id){
+  await fetch('/api/admin/deepgram/enable',{method:'POST',headers:H,body:JSON.stringify({id})});
+  loadDg();
+}
 async function genCodes(){
   const r=await fetch('/api/admin/codes',{method:'POST',headers:H,
     body:JSON.stringify({count:parseInt(cc.value)||1,days:parseInt(cd.value)||30})});
@@ -102,7 +153,7 @@ async function genCodes(){
   const box=document.getElementById('codeOut');
   box.style.display='block'; box.textContent=d.codes.join('\n');
 }
-load();
+load(); loadDg();
 </script>
 </body>
 </html>
