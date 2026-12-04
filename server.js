@@ -178,7 +178,8 @@ wss.on('connection', (client, req) => {
     client.send(JSON.stringify({ error: 'اشتراكك منتهي' }));
     return client.close();
   }
-  const key = process.env.DEEPGRAM_API_KEY;
+  // ننظّف المفتاح من أي حرف غير صالح (سطر جديد/مسافة/رمز مخفي) حتى لا ينهار السيرفر
+  const key = (process.env.DEEPGRAM_API_KEY || '').replace(/[^\x21-\x7e]/g, '');
   if (!key) {
     client.send(JSON.stringify({ error: 'محرك التفريغ غير مفعّل (أضف DEEPGRAM_API_KEY).' }));
     return client.close();
