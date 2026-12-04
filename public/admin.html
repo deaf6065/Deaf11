@@ -81,6 +81,23 @@
   </div>
 
   <div class="card">
+    <h2>🔊 صوت واتساب (Google TTS)</h2>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 10px">
+      صوت واضح ورجّالي للرسائل الصوتية. يحتاج مفتاح Google Cloud TTS. بدون مفتاح يستخدم الصوت المجاني العادي.
+    </p>
+    <p id="ttsState" style="font-size:13px;color:var(--muted);margin:0 0 10px"></p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="ttsKey" placeholder="مفتاح Google Cloud TTS" autocapitalize="off">
+      <div class="apps" style="gap:8px">
+        <a onclick="setTtsGender('male')" id="tgMale" style="cursor:pointer">👨 ذكر</a>
+        <a onclick="setTtsGender('female')" id="tgFemale" style="cursor:pointer">👩 أنثى</a>
+      </div>
+      <div class="row"><button class="ok" onclick="saveTts()">حفظ</button></div>
+      <p id="ttsMsg" style="font-size:13px;min-height:18px;margin:4px 0 0"></p>
+    </div>
+  </div>
+
+  <div class="card">
     <h2>💳 باقات الاشتراك (روابط سلة)</h2>
     <p style="font-size:13px;color:var(--muted);margin:0 0 12px">
       حط رابط منتج سلة لكل باقة. ولّد أكواد بنفس المدة من قسم 🎟️ فوق، وحطّها في منتج سلة (منتج رقمي) عشان تُسلّم للمشتري تلقائياً.
@@ -186,6 +203,28 @@ async function savePkgs(){
   if(r.ok){ msg.style.color='#4ade80'; msg.textContent='تم الحفظ ✅'; loadPkgs(); }
   else { msg.style.color='#f87171'; msg.textContent='فشل الحفظ'; }
 }
+let ttsGender='male';
+function setTtsGender(g){
+  ttsGender=g;
+  document.getElementById('tgMale').style.background   = g==='male'  ? 'var(--accent)' : '#0e1424';
+  document.getElementById('tgFemale').style.background = g==='female'? 'var(--accent)' : '#0e1424';
+}
+async function loadTts(){
+  const r=await fetch('/api/admin/tts',{headers:H}); if(!r.ok) return;
+  const d=await r.json();
+  document.getElementById('ttsState').textContent =
+    d.key_set ? ('المفتاح محفوظ ('+d.key_hint+') ✅ — صوت واضح') : 'لا يوجد مفتاح — يستخدم الصوت المجاني العادي';
+  setTtsGender(d.gender||'male');
+}
+async function saveTts(){
+  const msg=document.getElementById('ttsMsg'); msg.style.color='var(--muted)'; msg.textContent='جارٍ الحفظ…';
+  const body={ gender:ttsGender };
+  const k=document.getElementById('ttsKey').value.trim();
+  if(k) body.key=k;
+  const r=await fetch('/api/admin/tts',{method:'POST',headers:H,body:JSON.stringify(body)});
+  if(r.ok){ msg.style.color='#4ade80'; msg.textContent='تم الحفظ ✅'; document.getElementById('ttsKey').value=''; loadTts(); }
+  else { msg.style.color='#f87171'; msg.textContent='فشل الحفظ'; }
+}
 async function genCodes(){
   const r=await fetch('/api/admin/codes',{method:'POST',headers:H,
     body:JSON.stringify({count:parseInt(cc.value)||1,days:parseInt(cd.value)||30})});
@@ -193,7 +232,7 @@ async function genCodes(){
   const box=document.getElementById('codeOut');
   box.style.display='block'; box.textContent=d.codes.join('\n');
 }
-load(); loadDg(); loadPkgs();
+load(); loadDg(); loadPkgs(); loadTts();
 </script>
 </body>
 </html>

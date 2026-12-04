@@ -366,21 +366,49 @@ function ttsChunks(text, max) {
   if (cur.trim()) out.push(cur.trim());
   return out.length ? out : [text.slice(0, max)];
 }
+// أصوات عربية في Google Cloud TTS (WaveNet = واضح وطبيعي)
+const TTS_VOICES = { male: 'ar-XA-Wavenet-B', female: 'ar-XA-Wavenet-A' };   // B/C ذكر، A/D أنثى
+// (1) المحرك المدفوع المجاني-ضمن-حد: Google Cloud TTS — صوت واضح ويدعم اختيار ذكر/أنثى
+async function ttsGoogleCloud(text) {
+  const key = cfg('GOOGLE_TTS_KEY').replace(/[^\x21-\x7e]/g, '');
+  if (!key) return null;   // ما فيه مفتاح → نرجع للمحرك المجاني
+  const gender = cfg('TTS_GENDER') || 'male';
+  const name = TTS_VOICES[gender] || TTS_VOICES.male;
+  const r = await fetch('https://texttospeech.googleapis.com/v1/text:synthesize?key=' + key, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      input: { text },
+      voice: { languageCode: 'ar-XA', name },
+      audioConfig: { audioEncoding: 'MP3', speakingRate: 1.0 },
+    }),
+  });
+  if (!r.ok) { const t = await r.text().catch(() => ''); throw new Error('google tts ' + r.status + ' ' + t.slice(0, 120)); }
+  const d = await r.json();
+  if (!d.audioContent) throw new Error('google tts empty');
+  return Buffer.from(d.audioContent, 'base64');
+}
+// (2) المحرك المجاني الاحتياطي: Google Translate (صوت ثابت، للرسائل القصيرة)
+async function ttsFree(text) {
+  const chunks = ttsChunks(text, 180);
+  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+  const buffers = [];
+  for (const c of chunks) {
+    const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=' + encodeURIComponent(c);
+    const r = await fetch(url, { headers: { 'User-Agent': UA, 'Referer': 'https://translate.google.com/' } });
+    if (!r.ok) throw new Error('tts status ' + r.status);
+    buffers.push(Buffer.from(await r.arrayBuffer()));
+  }
+  return Buffer.concat(buffers);
+}
 app.get('/api/tts', auth, async (req, res) => {
   const text = (req.query.text || '').toString().trim().slice(0, 800);   // سقف للطول
   if (!text) return res.status(400).json({ error: 'لا يوجد نص' });
-  const chunks = ttsChunks(text, 180);
-  const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
   try {
-    const buffers = [];
-    for (const c of chunks) {
-      const url = 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=' + encodeURIComponent(c);
-      const r = await fetch(url, { headers: { 'User-Agent': UA, 'Referer': 'https://translate.google.com/' } });
-      if (!r.ok) throw new Error('tts status ' + r.status);
-      buffers.push(Buffer.from(await r.arrayBuffer()));
-    }
-    const out = Buffer.concat(buffers);
-    if (!out.length) throw new Error('empty');
+    let out = null;
+    try { out = await ttsGoogleCloud(text); }   // صوت رجّالي واضح لو المفتاح موجود
+    catch (e) { console.error('GoogleTTS fail → fallback:', e.message); }
+    if (!out) out = await ttsFree(text);         // وإلا المحرك المجاني
+    if (!out || !out.length) throw new Error('empty');
     res.set('Content-Type', 'audio/mpeg');
     res.set('Content-Disposition', 'inline; filename="samea.mp3"');
     res.send(out);
@@ -388,6 +416,18 @@ app.get('/api/tts', auth, async (req, res) => {
     console.error('TTS error:', e.message);
     res.status(502).json({ error: 'تعذّر تحويل النص إلى صوت' });
   }
+});
+
+// إعدادات صوت واتساب (Google TTS) — للأدمن
+app.get('/api/admin/tts', auth, adminOnly, (req, res) => {
+  const k = cfg('GOOGLE_TTS_KEY').replace(/[^\x21-\x7e]/g, '');
+  res.json({ key_set: !!k, key_hint: k ? '•••• ' + k.slice(-4) : '', gender: cfg('TTS_GENDER') || 'male' });
+});
+app.post('/api/admin/tts', auth, adminOnly, (req, res) => {
+  const b = req.body || {};
+  if (typeof b.key === 'string' && b.key.trim()) setCfg('GOOGLE_TTS_KEY', b.key.replace(/[^\x21-\x7e]/g, ''));
+  if (b.gender === 'male' || b.gender === 'female') setCfg('TTS_GENDER', b.gender);
+  res.json({ ok: true });
 });
 // للأدمن: نفس البيانات للتحرير
 app.get('/api/admin/packages', auth, adminOnly, (req, res) => {
