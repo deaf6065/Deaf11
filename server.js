@@ -144,6 +144,8 @@ function adminSlug() {
   return s;
 }
 function activeSub(username) {
+  // الضيف (دخول بدون حساب من التطبيق): فعّال طالما الوضع مجاني
+  if (typeof username === 'string' && username.startsWith('guest:')) return !subsEnforced();
   const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
   if (!u) return false;                    // مستخدم غير موجود
   if (u.role === 'admin') return true;
@@ -151,6 +153,17 @@ function activeSub(username) {
   if (!u.expires) return false;            // ما عنده اشتراك
   return u.expires > Date.now();           // لسا ساري؟
 }
+
+// ===== رسالة الإيقاف (يعدّلها الأدمن: قريباً / إصلاح / تحديث) =====
+function offTitle()   { return cfg('OFF_TITLE')   || 'التطبيق موقوف مؤقتاً'; }
+function offMessage() { return cfg('OFF_MESSAGE') || 'نعتذر، التطبيق متوقف للصيانة حالياً. جرّب لاحقاً إن شاء الله 🙏'; }
+
+// ===== دخول ضيف (بدون تسجيل) — للتطبيق المجاني من المتاجر =====
+app.post('/api/guest', (req, res) => {
+  const id = 'guest:' + crypto.randomBytes(6).toString('hex');
+  const token = jwt.sign({ id, username: id, role: 'guest' }, SECRET, { expiresIn: '60d' });
+  res.json({ token, role: 'guest', username: 'ضيف', active: activeSub(id) });
+});
 
 // ---------- تسجيل الدخول ----------
 app.post('/api/login', (req, res) => {
@@ -189,15 +202,25 @@ app.post('/api/register', (req, res) => {
 
 // ---------- معلومات المستخدم الحالي ----------
 app.get('/api/me', auth, (req, res) => {
-  const u = db.prepare('SELECT username, role, expires FROM users WHERE id = ?').get(req.user.id);
-  res.json({
-    ...u,
-    active: activeSub(u.username),
+  const common = {
     subs_enforced: subsEnforced(),
     app_enabled: appEnabled(),
     min_app_version: minAppVersion(),
     latest_app_version: latestAppVersion(),
     update_url: updateUrl(),
+    off_title: offTitle(),
+    off_message: offMessage(),
+  };
+  // الضيف: بدون صف في قاعدة البيانات
+  if (req.user.role === 'guest') {
+    return res.json({ username: 'ضيف', role: 'guest', expires: null, active: activeSub(req.user.username), ...common });
+  }
+  const u = db.prepare('SELECT username, role, expires FROM users WHERE id = ?').get(req.user.id);
+  if (!u) return res.status(401).json({ error: 'الجلسة منتهية' });
+  res.json({
+    ...u,
+    active: activeSub(u.username),
+    ...common,
     // الرابط السرّي للوحة — للأدمن فقط
     panel: u.role === 'admin' ? '/p/' + adminSlug() : undefined,
   });
@@ -227,6 +250,17 @@ app.get('/api/admin/appstate', auth, adminOnly, (req, res) => {
 app.post('/api/admin/appstate', auth, adminOnly, (req, res) => {
   setCfg('APP_OFF', req.body && req.body.enabled ? '0' : '1');
   res.json({ ok: true, enabled: appEnabled() });
+});
+
+// رسالة الإيقاف (قريباً / تحت الإصلاح / تحديث) — يعدّلها الأدمن
+app.get('/api/admin/offmsg', auth, adminOnly, (req, res) => {
+  res.json({ title: offTitle(), message: offMessage() });
+});
+app.post('/api/admin/offmsg', auth, adminOnly, (req, res) => {
+  const b = req.body || {};
+  if (typeof b.title === 'string')   setCfg('OFF_TITLE', b.title.trim().slice(0, 120));
+  if (typeof b.message === 'string') setCfg('OFF_MESSAGE', b.message.trim().slice(0, 400));
+  res.json({ ok: true, title: offTitle(), message: offMessage() });
 });
 
 // ===== إدارة الإصدار وإجبار التحديث (الأدمن) =====

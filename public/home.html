@@ -183,10 +183,11 @@ markTheme();
       document.getElementById('subRow').onclick=null;
     } else if(d.active && d.expires){
       info.textContent='ساري — متبقٍ '+Math.ceil((d.expires-Date.now())/86400000)+' يوم';
-      document.getElementById('subRow').onclick=()=>location.href='/subscribe.html';
     } else {
-      info.textContent='منتهي — فعّل اشتراك';
-      document.getElementById('subRow').onclick=()=>location.href='/subscribe.html';
+      // الاشتراك عبر المتصفح (سفاري) فقط — ما نعرض رابط دفع داخل التطبيق (قوانين المتاجر)
+      var native=!!(window.SameaApp && window.SameaApp.version);
+      info.textContent = native ? 'للاشتراك: افتح الموقع من المتصفح' : 'منتهي — فعّل اشتراك';
+      if(!native) document.getElementById('subRow').onclick=()=>location.href='/subscribe.html';
     }
   }catch(e){}
 })();

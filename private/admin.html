@@ -53,8 +53,39 @@
     <button onclick="toggleApp()" id="appBtn" style="width:100%">...</button>
     <p style="font-size:12px;color:var(--muted);margin:8px 0 0">
       شغّال = كل المستخدمين يستخدمون التطبيق.<br>
-      موقوف = يظهر لهم «موقوف مؤقتاً» (أنت كأدمن يبقى يشتغل عندك).
+      موقوف = يظهر لهم رسالة الإيقاف (أنت كأدمن يبقى يشتغل عندك).
     </p>
+  </div>
+
+  <div class="card">
+    <h2>📣 رسالة الإيقاف (قريباً / إصلاح / تحديث)</h2>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 10px">
+      تظهر للمستخدمين لمّا يكون التطبيق موقوف. اكتب نصّك، أو اختر جاهز:
+    </p>
+    <div class="row" style="margin-bottom:10px">
+      <button onclick="preset('soon')" style="background:#1f2a44">🚀 قريباً</button>
+      <button onclick="preset('fix')" style="background:#44321f">🛠️ تحت الإصلاح</button>
+      <button onclick="preset('update')" style="background:#1f4432">⬆️ تحديث</button>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="offTitle" placeholder="العنوان — مثل: قريباً 🚀" style="width:100%">
+      <textarea id="offMsg" placeholder="نص الرسالة…" style="width:100%;min-height:80px;padding:11px;border-radius:10px;border:1px solid #2a3252;background:#0e1424;color:var(--text);font-size:15px;font-family:inherit"></textarea>
+      <div class="row"><button class="ok" onclick="saveOff()" style="width:100%">💾 حفظ الرسالة</button></div>
+      <p id="offSaveMsg" style="font-size:13px;min-height:18px;margin:2px 0 0"></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🔗 روابط سمع</h2>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 10px">رابط التطبيق (مجاني)، ورابط الاشتراك عبر المتصفح (سفاري).</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div><div style="font-size:12px;color:var(--muted);margin-bottom:4px">📱 رابط التطبيق (مجاني)</div>
+        <div id="appLink" class="codebox" style="display:block;word-break:break-all;font-size:14px">…</div></div>
+      <div><div style="font-size:12px;color:var(--muted);margin:6px 0 4px">💳 رابط الاشتراك (سفاري)</div>
+        <div id="subLink" class="codebox" style="display:block;word-break:break-all;font-size:14px">…</div></div>
+      <div class="row"><button onclick="copyLinks()">📋 نسخ الرابطين</button></div>
+      <p id="linksMsg" style="font-size:13px;min-height:18px;margin:2px 0 0"></p>
+    </div>
   </div>
 
   <div class="card">
@@ -369,7 +400,38 @@ async function rotatePanel(){
   }
 }
 
-load(); loadDg(); loadPkgs(); loadTts(); loadSubs(); loadApp(); loadVersion(); loadPanel();
+// ===== رسالة الإيقاف =====
+const OFF_PRESETS={
+  soon:{title:'قريباً 🚀',message:'نشتغل على ميزة جديدة — ترجع قريباً إن شاء الله 🙏'},
+  fix:{title:'تحت الإصلاح 🛠️',message:'نصلح مشكلة بسيطة، التطبيق يرجع خلال وقت قصير. شكراً لصبرك 🙏'},
+  update:{title:'جارٍ التحديث ⬆️',message:'ننزّل تحديث جديد الآن — جرّب بعد شوي وبتلقاه أحسن 🎉'}
+};
+function preset(k){ const p=OFF_PRESETS[k]; if(!p) return; document.getElementById('offTitle').value=p.title; document.getElementById('offMsg').value=p.message; }
+async function loadOff(){
+  try{ const d=await (await fetch('/api/admin/offmsg',{headers:H})).json();
+    document.getElementById('offTitle').value=d.title||''; document.getElementById('offMsg').value=d.message||''; }catch(e){}
+}
+async function saveOff(){
+  const m=document.getElementById('offSaveMsg'); m.style.color='var(--muted)'; m.textContent='جارٍ الحفظ…';
+  const body={title:document.getElementById('offTitle').value,message:document.getElementById('offMsg').value};
+  const r=await fetch('/api/admin/offmsg',{method:'POST',headers:H,body:JSON.stringify(body)});
+  if(r.ok){ m.style.color='#4ade80'; m.textContent='تم الحفظ ✅'; } else { m.style.color='#f87171'; m.textContent='تعذّر الحفظ'; }
+}
+
+// ===== الروابط =====
+function loadLinks(){
+  const base=location.origin;
+  document.getElementById('appLink').textContent=base+'/';
+  document.getElementById('subLink').textContent=base+'/login.html';
+}
+function copyLinks(){
+  const t='التطبيق: '+location.origin+'/\nالاشتراك: '+location.origin+'/login.html';
+  const m=document.getElementById('linksMsg');
+  const done=()=>{ m.style.color='#4ade80'; m.textContent='تم النسخ ✅'; };
+  if(navigator.clipboard) navigator.clipboard.writeText(t).then(done).catch(()=>{m.textContent=t;}); else m.textContent=t;
+}
+
+load(); loadDg(); loadPkgs(); loadTts(); loadSubs(); loadApp(); loadVersion(); loadPanel(); loadOff(); loadLinks();
 </script>
 </body>
 </html>

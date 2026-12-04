@@ -11,7 +11,7 @@
     .then(function (d) {
       if (!d) return;
       if (d.role === 'admin') return;                       // الأدمن ما يتأثر
-      if (d.app_enabled === false) return showStopped();    // المفتاح الرئيسي
+      if (d.app_enabled === false) return showStopped(d.off_title, d.off_message);   // المفتاح الرئيسي
 
       // إجبار التحديث — فقط للتطبيق المثبّت الذي يبلّغ عن إصداره
       var app = window.SameaApp;
@@ -41,10 +41,13 @@
     (document.body || document.documentElement).appendChild(o);
   }
 
-  function showStopped() {
-    overlay('<div><div style="font-size:64px">🛠️</div>' +
-      '<h2 style="margin:18px 0 10px;font-size:24px">التطبيق موقوف مؤقتاً</h2>' +
-      '<p style="color:#7c818e;font-size:16px;line-height:1.9">نعتذر، التطبيق متوقف للصيانة حالياً.<br>جرّب لاحقاً إن شاء الله 🙏</p></div>');
+  function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function showStopped(title, msg) {
+    var t = title || 'التطبيق موقوف مؤقتاً';
+    var m = msg || 'نعتذر، التطبيق متوقف للصيانة حالياً. جرّب لاحقاً إن شاء الله 🙏';
+    overlay('<div style="max-width:360px"><div style="font-size:64px">🛠️</div>' +
+      '<h2 style="margin:18px 0 10px;font-size:24px">' + esc(t) + '</h2>' +
+      '<p style="color:#8b8b92;font-size:16px;line-height:1.9">' + esc(m).replace(/\n/g,'<br>') + '</p></div>');
   }
 
   function showUpdate(latest, url) {

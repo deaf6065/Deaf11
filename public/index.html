@@ -79,12 +79,25 @@
     <footer>👂 سمع — تسميات توضيحية بالعربي</footer>
   </div>
 <script>
-// لو داخل أصلاً، ودّه للتطبيق مباشرة
-if(localStorage.getItem('token')){
-  if(localStorage.getItem('role')==='admin')
-    fetch('/api/me',{headers:{'Authorization':'Bearer '+localStorage.getItem('token')}}).then(r=>r.json()).then(d=>location.href=d.panel||'/home.html').catch(()=>location.href='/home.html');
-  else location.href='/home.html';
-}
+// هل نحن داخل تطبيق الجوال (من المتجر)؟
+var IS_NATIVE = !!(window.SameaApp && window.SameaApp.version);
+(function(){
+  var token=localStorage.getItem('token');
+  // لو داخل أصلاً، ودّه للتطبيق مباشرة
+  if(token){
+    if(localStorage.getItem('role')==='admin')
+      fetch('/api/me',{headers:{'Authorization':'Bearer '+token}}).then(r=>r.json()).then(d=>location.href=d.panel||'/home.html').catch(()=>location.href='/home.html');
+    else location.href='/home.html';
+    return;
+  }
+  // التطبيق من المتجر = مجاني بدون تسجيل: ندخل ضيف مباشرة
+  if(IS_NATIVE){
+    fetch('/api/guest',{method:'POST'})
+      .then(r=>r.json())
+      .then(d=>{ if(d&&d.token){ localStorage.setItem('token',d.token); localStorage.setItem('role','guest'); location.href='/home.html'; } })
+      .catch(function(){});
+  }
+})();
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadPkgs(){
