@@ -512,6 +512,8 @@ wss.on('connection', (client, req) => {
   let bytesToDg = 0;      // كم بايت أرسلنا إلى Deepgram
   let dgMsgs = 0;         // كم رسالة رجّعها Deepgram
   const queue = [];
+  const seenSpeakers = new Set();   // أرقام المتحدثين اللي ظهروا (نعرف هل فيه أكثر من شخص)
+  let lastSpeaker = null;           // آخر متحدث مثبّت (حتى لا نكرّر اسمه)
   // كل 8 ثوانٍ نرسل نبضة إبقاء حتى لا يغلق Deepgram الاتصال عند الصمت
   const keepAlive = setInterval(() => {
     if (dgOpen && dg && dg.readyState === 1) dg.send(JSON.stringify({ type: 'KeepAlive' }));
@@ -543,20 +545,28 @@ wss.on('connection', (client, req) => {
         if (msg.type && msg.type !== 'Results') console.log('DG msg type=' + msg.type + ' ' + JSON.stringify(msg).slice(0, 300));
         const alt = msg.channel?.alternatives?.[0];
         if (alt && alt.transcript) {
-          // نبني النص مع رقم المتحدث لو توفّر
-          let out = alt.transcript;
+          const isFinal = msg.is_final === true;
+          let out = alt.transcript;      // الافتراضي: نص نظيف بدون تسميات
           const words = alt.words || [];
-          if (words.length && words[0].speaker !== undefined) {
+          // نضيف اسم المتحدث فقط في النتائج المثبّتة، وفقط لو فيه أكثر من شخص فعلاً
+          if (isFinal && words.length && words[0].speaker !== undefined) {
             // نجمّع الكلمات حسب المتحدث
             let parts = [], curS = words[0].speaker, buf = [];
             for (const w of words) {
+              seenSpeakers.add(w.speaker);
               if (w.speaker !== curS) { parts.push({ s: curS, t: buf.join(' ') }); buf = []; curS = w.speaker; }
               buf.push(w.punctuated_word || w.word);
             }
             parts.push({ s: curS, t: buf.join(' ') });
-            out = parts.map(p => `🗣️ متحدث ${p.s + 1}: ${p.t}`).join('\n');
+            const multi = seenSpeakers.size > 1;   // فيه أكثر من متحدث؟
+            out = parts.map(p => {
+              // نكتب الاسم فقط عند تغيّر المتحدث، وفقط لو فيه عدة متحدثين
+              const label = multi && p.s !== lastSpeaker;
+              lastSpeaker = p.s;
+              return label ? `🗣️ متحدث ${p.s + 1}: ${p.t}` : p.t;
+            }).join('\n').trim();
           }
-          client.send(JSON.stringify({ text: out, final: msg.is_final === true }));
+          client.send(JSON.stringify({ text: out, final: isFinal }));
         }
       } catch {}
     });
