@@ -764,10 +764,11 @@ wss.on('connection', (client, req) => {
     return client.close();
   }
 
-  // اتصال بـ Deepgram للبث المباشر بالعربي — صوت خام PCM 16kHz
-  // العربي مدعوم على nova-3 فقط
+  // اتصال بـ Deepgram للبث المباشر — صوت خام PCM 16kHz (nova-3 يدعم العربي والإنجليزي)
+  let lang = 'ar';
+  try { lang = new URL(req.url, 'http://x').searchParams.get('lang') === 'en' ? 'en' : 'ar'; } catch {}
   const dgUrl = 'wss://api.deepgram.com/v1/listen?'
-    + 'model=nova-3&language=ar&interim_results=true'
+    + `model=nova-3&language=${lang}&interim_results=true`
     + '&smart_format=true&punctuate=true&diarize=true'   // diarize = تفريق المتكلمين
     + '&endpointing=800&utterance_end_ms=1200&no_delay=true'   // تدفّق متواصل بدون تقطيع
     + '&encoding=linear16&sample_rate=16000&channels=1';

@@ -11,25 +11,49 @@
 <script>(function(){try{var t=localStorage.getItem('theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="stylesheet" href="/ios.css">
 <style>
-  /* تخطيط خاص بشاشة التسميات: عنوان ثابت + نص يتدفّق + رصيف المايك فوق شريط التنقّل */
   body{display:flex;flex-direction:column;min-height:100%;}
-  #captions{flex:1;overflow-y:auto;padding:20px 18px;
-    padding-bottom:calc(var(--mic-dock,150px) + var(--tabbar-h) + var(--sab) + 10px);}
-  #captions .flow{font-size:30px;line-height:1.9;font-weight:700;letter-spacing:.2px;white-space:pre-wrap;}
-  #first{color:var(--text3);font-weight:500;font-size:22px;text-align:center;margin-top:30px;}
-  /* رصيف المايك — زجاجي فوق شريط التنقّل */
-  .mic-dock{position:fixed;left:0;right:0;bottom:calc(var(--tabbar-h) + var(--sab));z-index:55;
-    display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 18px 18px;
-    background:linear-gradient(to top, var(--bg) 62%, transparent);
-    }
-  #mic{width:82px;height:82px;border-radius:50%;border:0;background:var(--accent);color:var(--accent-ink);font-size:34px;
-    box-shadow:var(--shadow);transition:.15s;}
-  #mic:active{transform:scale(.94);}
-  #mic.rec{background:var(--red);color:#fff;box-shadow:0 10px 30px rgba(255,69,58,.45);animation:pulse 1.2s infinite;}
-  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
-  #hint{color:var(--text3);font-size:14px;font-weight:600;}
-  #callBtn{padding:9px 18px;border:1px solid var(--stroke);border-radius:20px;background:var(--card2);color:var(--text2);font-size:13.5px;font-weight:600;}
+  .badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;
+    padding:6px 12px;border-radius:20px;background:var(--card2);color:var(--text2);border:1px solid var(--stroke);}
+  .badge .dot{width:8px;height:8px;border-radius:50%;background:var(--green);}
+  .badge.live{color:#7ff0a3;border-color:#2e8f4f;background:rgba(48,209,88,.14);}
+  .badge.live .dot{animation:blink 1s infinite;}
+  @keyframes blink{50%{opacity:.25}}
+  .wrap{flex:1;display:flex;flex-direction:column;padding:4px 16px 0;max-width:620px;margin:0 auto;width:100%;
+    padding-bottom:calc(var(--dock,160px) + var(--tabbar-h) + var(--sab) + 8px);}
+  .hero{padding:16px 2px 18px;}
+  .hero .ey{font-size:12px;color:var(--text3);font-weight:600;}
+  .hero h1{font-size:28px;font-weight:800;letter-spacing:-.6px;margin:7px 0 6px;}
+  .hero p{font-size:13px;color:var(--text3);line-height:1.8;margin:0;}
+  /* صف اللغة */
+  .langrow{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    background:var(--card);border:1px solid var(--stroke-soft);border-radius:var(--radius-sm);padding:14px 16px;box-shadow:var(--shadow);}
+  .langrow b{font-size:15px;font-weight:700;}
+  .langrow select{background:transparent;border:0;color:var(--text2);font-size:15px;font-weight:600;font-family:inherit;text-align:left;direction:rtl;}
+  .langrow select:focus{outline:none;}
+  /* بطاقة النص المباشر */
+  .capcard{flex:1;display:flex;flex-direction:column;margin-top:14px;background:var(--card);
+    border:1px solid var(--stroke-soft);border-radius:var(--radius);padding:16px 16px 12px;box-shadow:var(--shadow);min-height:300px;}
+  .caphead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+  .caphead b{font-size:16px;font-weight:800;}
+  .caphead a{color:var(--text3);font-size:13px;font-weight:600;}
+  #captions{flex:1;overflow-y:auto;}
+  #captions .flow{font-size:28px;line-height:1.9;font-weight:700;white-space:pre-wrap;}
+  .empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--text3);gap:12px;}
+  .empty .ic{font-size:40px;opacity:.7;}
+  .empty p{margin:0;font-size:15px;line-height:1.8;}
+  .capfoot{color:var(--text3);font-size:12px;text-align:center;margin-top:8px;}
+  /* رصيف البدء */
+  .dock{position:fixed;left:0;right:0;bottom:calc(var(--tabbar-h) + var(--sab));z-index:55;
+    padding:14px 16px 12px;background:linear-gradient(to top,var(--bg) 70%,transparent);}
+  .dockrow{display:flex;gap:10px;max-width:620px;margin:0 auto;}
+  #startBtn{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;border:0;border-radius:18px;
+    padding:18px;font-size:17px;font-weight:800;background:var(--accent);color:var(--accent-ink);box-shadow:var(--shadow);}
+  #startBtn .d{width:11px;height:11px;border-radius:50%;background:var(--accent-ink);}
+  #startBtn.live{background:var(--card2);color:var(--red);border:1px solid var(--stroke);}
+  #startBtn.live .d{display:none;}
+  #callBtn{width:60px;border:1px solid var(--stroke);border-radius:18px;background:var(--card2);color:var(--text2);font-size:22px;}
   #callBtn.on{background:rgba(48,209,88,.16);color:#7ff0a3;border-color:#2e8f4f;}
+  .micnote{text-align:center;color:var(--text3);font-size:12px;line-height:1.7;margin-top:10px;}
   /* بوابة الاشتراك */
   #gate{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;padding:24px;text-align:center;z-index:100;}
   #gate .box{max-width:340px;width:100%;}
@@ -38,19 +62,47 @@
 </style>
 </head>
 <body>
-  <div class="ios-nav"><div class="row"><div>
-    <h1>التسميات</h1><div class="sub" id="sub">يسمع ويكتب لك فوراً 👂</div>
-  </div><div class="act">
-    <button class="icon-btn" onclick="clearText()" title="مسح">🧹</button>
-    <button class="icon-btn" onclick="location.href='/home.html'" title="رجوع">‹</button>
-  </div></div></div>
+  <div class="ios-nav"><div class="row">
+    <div><h1 style="font-size:24px">التسميات التوضيحية</h1><div class="sub">تحويل الكلام المباشر إلى نص</div></div>
+    <div class="act" style="align-items:center;gap:10px">
+      <span class="badge" id="badge"><span class="dot"></span><span id="badgeTxt">جاهز</span></span>
+      <button class="icon-btn" onclick="location.href='/home.html'">‹</button>
+    </div>
+  </div></div>
 
-  <div id="captions"><div id="first">اضغط المايك وابدأ الكلام… 🎤<br><span style="font-size:15px">بيظهر الكلام هنا كتابة</span></div></div>
+  <div class="wrap">
+    <div class="hero">
+      <div class="ey">خدمة سمع</div>
+      <h1>الكلام أمامك.. مكتوب</h1>
+      <p>ابدأ الاستماع، وسيظهر الكلام المنطوق هنا كنص واضح يمكنك قراءته.</p>
+    </div>
 
-  <div class="mic-dock">
-    <button id="mic" onclick="toggle()">🎤</button>
-    <div id="hint">اضغط للبدء</div>
-    <button id="callBtn" onclick="toggleCall()">📞 وضع المكالمة</button>
+    <div class="langrow">
+      <b>لغة التعرّف</b>
+      <select id="lang" onchange="changeLang()">
+        <option value="ar">العربية</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+
+    <div class="capcard">
+      <div class="caphead"><b>النص المباشر</b><a onclick="clearText()">مسح النص ✕</a></div>
+      <div id="captions">
+        <div class="empty" id="empty">
+          <div class="ic">☰</div>
+          <p>سيظهر الكلام هنا عند بدء الاستماع.<br>اضغط «ابدأ الاستماع» للبدء.</p>
+        </div>
+      </div>
+      <div class="capfoot">النص المحوّل سيظهر في هذه المساحة</div>
+    </div>
+  </div>
+
+  <div class="dock">
+    <div class="dockrow">
+      <button id="callBtn" onclick="toggleCall()" title="وضع المكالمة">📞</button>
+      <button id="startBtn" onclick="toggle()"><span class="d"></span><span id="startTxt">ابدأ الاستماع</span></button>
+    </div>
+    <div class="micnote">قد يطلب المتصفح إذن الميكروفون — اسمح به عشان يسمع الكلام.</div>
   </div>
 
   <!-- بوابة الاشتراك -->
@@ -76,17 +128,12 @@
 const token = localStorage.getItem('token');
 if(!token) location.href='/';
 const H = { 'Authorization':'Bearer '+token };
-
 function logout(){ localStorage.clear(); location.href='/'; }
 
 async function checkSub(){
   const r = await fetch('/api/me',{headers:H});
   if(r.status===401){ logout(); return false; }
   const d = await r.json();
-  if(d.expires){
-    const left = Math.ceil((d.expires-Date.now())/86400000);
-    document.getElementById('sub').textContent = d.active ? `متبقٍ ${left} يوم` : 'منتهي';
-  } else if(d.role==='admin'){ document.getElementById('sub').textContent='حساب أدمن'; }
   if(!d.active){ document.getElementById('gate').style.display='grid'; return false; }
   document.getElementById('gate').style.display='none';
   return true;
@@ -103,23 +150,33 @@ async function redeem(){
 // ===== بث مباشر عبر WebSocket — صوت خام PCM 16kHz (نص لحظي) =====
 let recording=false, ws, stream, audioCtx, srcNode, procNode;
 let callMode=false;
+let lang='ar';
+const cap=document.getElementById('captions');
+
+function badge(live){
+  const b=document.getElementById('badge');
+  b.classList.toggle('live', live);
+  document.getElementById('badgeTxt').textContent = live ? 'يستمع…' : 'جاهز';
+}
+function startUI(live){
+  const btn=document.getElementById('startBtn');
+  btn.classList.toggle('live', live);
+  document.getElementById('startTxt').textContent = live ? 'إيقاف الاستماع' : 'ابدأ الاستماع';
+  badge(live);
+}
+
+function changeLang(){
+  lang = document.getElementById('lang').value === 'en' ? 'en' : 'ar';
+  if(recording){ stop(); setTimeout(toggle, 300); }   // أعد الاتصال باللغة الجديدة
+}
 
 // وضع المكالمة: يضبط المايك لالتقاط صوت المكالمة من السماعة الخارجية
 function toggleCall(){
   callMode=!callMode;
-  const b=document.getElementById('callBtn');
-  b.classList.toggle('on', callMode);
-  if(callMode){
-    b.textContent='📞 وضع المكالمة (مُفعّل)';
-    alert('وضع المكالمة:\n\n1) حط المكالمة على السماعة الخارجية 🔊\n2) للأفضل: شغّل سمع على جهاز ثاني بجانب جوال المكالمة\n3) اضغط المايك 🎤');
-  } else {
-    b.textContent='📞 وضع المكالمة';
-  }
-  // لو كان يسجّل، نعيد التشغيل بالإعداد الجديد
+  document.getElementById('callBtn').classList.toggle('on', callMode);
+  if(callMode) alert('وضع المكالمة:\n\n1) حط المكالمة على السماعة الخارجية 🔊\n2) للأفضل: شغّل سمع على جهاز ثاني بجانب جوال المكالمة\n3) اضغط «ابدأ الاستماع» 🎤');
   if(recording){ stop(); setTimeout(toggle, 300); }
 }
-const cap=document.getElementById('captions');
-let interimEl=null;        // سطر مؤقت يتحدّث أثناء الكلام
 
 async function toggle(){
   if(recording){ stop(); return; }
@@ -129,7 +186,6 @@ async function toggle(){
   try{ await audioCtx.resume(); }catch{}
   if(!(await checkSub())) return;
   try{
-    // في وضع المكالمة: نوقف إلغاء الصدى وكتم الضوضاء عشان يمسك صوت السماعة
     const cons = callMode
       ? {channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false}
       : {channelCount:1, echoCancellation:true,  noiseSuppression:true};
@@ -138,20 +194,19 @@ async function toggle(){
   try{ await audioCtx.resume(); }catch{}
 
   const proto = location.protocol==='https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/stream?token=${encodeURIComponent(token)}`);
+  ws = new WebSocket(`${proto}://${location.host}/stream?token=${encodeURIComponent(token)}&lang=${lang}`);
   ws.binaryType='arraybuffer';
 
   ws.onopen=()=>{
-    if(audioCtx.state==='suspended') audioCtx.resume();   // تأكيد التشغيل على الآيفون
+    if(audioCtx.state==='suspended') audioCtx.resume();
     srcNode=audioCtx.createMediaStreamSource(stream);
-    const gain=audioCtx.createGain(); gain.gain.value=callMode?3.5:2.5;   // تقوية أعلى في وضع المكالمة
-    procNode=audioCtx.createScriptProcessor(2048,1,1);  // حزمة أصغر = إرسال أسرع
-    const inRate=audioCtx.sampleRate;      // عادة 44100 أو 48000
+    const gain=audioCtx.createGain(); gain.gain.value=callMode?3.5:2.5;
+    procNode=audioCtx.createScriptProcessor(2048,1,1);
+    const inRate=audioCtx.sampleRate;
     const outRate=16000;
     procNode.onaudioprocess=(e)=>{
       if(ws.readyState!==1) return;
       const input=e.inputBuffer.getChannelData(0);
-      // تقليل معدل العينات إلى 16000 وتحويل إلى 16-bit PCM
       const ratio=inRate/outRate;
       const outLen=Math.floor(input.length/ratio);
       const pcm=new Int16Array(outLen);
@@ -166,9 +221,8 @@ async function toggle(){
     gain.connect(procNode);
     procNode.connect(audioCtx.destination);
     recording=true;
-    document.getElementById('mic').classList.add('rec');
-    document.getElementById('hint').textContent='يستمع… اضغط للإيقاف';
-    document.getElementById('first')?.remove();
+    startUI(true);
+    document.getElementById('empty')?.remove();
   };
   ws.onmessage=(ev)=>{
     let d; try{ d=JSON.parse(ev.data); }catch{ return; }
@@ -184,12 +238,10 @@ function stop(){
   if(audioCtx&&audioCtx.state!=='closed') audioCtx.close();
   stream?.getTracks().forEach(t=>t.stop());
   if(ws&&ws.readyState===1) ws.close();
-  if(interimEl){ interimEl.classList.remove('interim'); interimEl=null; }
-  document.getElementById('mic').classList.remove('rec');
-  document.getElementById('hint').textContent='اضغط للبدء';
+  startUI(false);
 }
-// نص متواصل يتراكم مثل التسميات التوضيحية: المثبّت يبقى، والمؤقت يُحدّث في ذيله
-let finalText='';           // كل الكلام المثبّت
+// نص متواصل يتراكم: المثبّت يبقى، والمؤقت يُحدّث في ذيله
+let finalText='';
 function render(interim){
   cap.innerHTML='';
   const p=document.createElement('div');
@@ -202,17 +254,16 @@ function showText(t, final){
   if(!t) return;
   if(final){
     finalText = (finalText + '\n' + t).trim();
-    // لا نخلي النص يطول بلا حدود — نبقي آخر ~1200 حرف
     if(finalText.length>1200) finalText=finalText.slice(-1200);
     render('');
-  } else {
-    render(t);       // النص المؤقت يظهر فوراً وأنت تتكلم
-  }
+  } else { render(t); }
 }
-function addLine(t){
-  finalText=(finalText+' '+t).trim(); render('');
+function addLine(t){ finalText=(finalText+' '+t).trim(); render(''); }
+function clearText(){
+  finalText='';
+  cap.innerHTML='<div class="empty" id="empty"><div class="ic">☰</div>'
+    +'<p>سيظهر الكلام هنا عند بدء الاستماع.<br>اضغط «ابدأ الاستماع» للبدء.</p></div>';
 }
-function clearText(){ finalText=''; cap.innerHTML=''; }
 checkSub();
 </script>
   <script src="/appcheck.js"></script>
