@@ -68,6 +68,37 @@
   </div>
 
   <div class="card">
+    <h2>🚀 إصدار التطبيق وإجبار التحديث</h2>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 12px">
+      كل مستخدم على إصدار <b>أقدم من «أقل إصدار مسموح»</b> يتوقف ويطلع له «حدّث الآن».<br>
+      مثال: خلّ أقل إصدار = <b>2.0</b> ← كل اللي على 1.0 لازم يحدّثون.
+    </p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <label style="font-size:13px;color:var(--muted)">أقل إصدار مسموح (اللي أقل منه يتوقف)
+        <input id="vMin" placeholder="مثل 1.0" autocapitalize="off" style="width:100%;margin-top:4px"></label>
+      <label style="font-size:13px;color:var(--muted)">أحدث إصدار (يظهر للمستخدم)
+        <input id="vLatest" placeholder="مثل 2.0" autocapitalize="off" style="width:100%;margin-top:4px"></label>
+      <label style="font-size:13px;color:var(--muted)">رابط التحديث (متجر التطبيقات / ipa-ahmad)
+        <input id="vUrl" placeholder="https://..." autocapitalize="off" style="width:100%;margin-top:4px"></label>
+      <div class="row"><button class="ok" onclick="saveVersion()" style="width:100%">💾 حفظ الإصدار</button></div>
+      <p id="vMsg" style="font-size:13px;min-height:18px;margin:2px 0 0"></p>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>🔗 رابط لوحة التحكم السرّي</h2>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 10px">
+      هذا الرابط يفتح لوحتك فقط — احفظه لنفسك ولا تشاركه. أي أحد يفتح <code>/admin.html</code> ما يطلع له شيء.
+    </p>
+    <div id="panelBox" class="codebox" style="display:block;word-break:break-all;font-size:14px">…</div>
+    <div class="row" style="margin-top:10px">
+      <button onclick="copyPanel()">📋 نسخ الرابط</button>
+      <button class="del" style="background:#7f1d1d" onclick="rotatePanel()">🔄 غيّر الرابط (يلغي القديم)</button>
+    </div>
+    <p id="panelMsg" style="font-size:13px;min-height:18px;margin:6px 0 0"></p>
+  </div>
+
+  <div class="card">
     <h2>➕ إضافة مستخدم</h2>
     <div class="row">
       <input id="nu" placeholder="اسم المستخدم" autocapitalize="off">
@@ -290,7 +321,55 @@ async function toggleApp(){
     body:JSON.stringify({enabled:turnOn})});
   if(r.ok) loadApp();
 }
-load(); loadDg(); loadPkgs(); loadTts(); loadSubs(); loadApp();
+// ===== إصدار التطبيق =====
+async function loadVersion(){
+  try{
+    const d=await (await fetch('/api/admin/version',{headers:H})).json();
+    document.getElementById('vMin').value=d.min||'';
+    document.getElementById('vLatest').value=d.latest||'';
+    document.getElementById('vUrl').value=d.update_url||'';
+  }catch(e){}
+}
+async function saveVersion(){
+  const msg=document.getElementById('vMsg'); msg.style.color='var(--muted)'; msg.textContent='جارٍ الحفظ…';
+  const body={ min:document.getElementById('vMin').value.trim(),
+               latest:document.getElementById('vLatest').value.trim(),
+               update_url:document.getElementById('vUrl').value.trim() };
+  const r=await fetch('/api/admin/version',{method:'POST',headers:H,body:JSON.stringify(body)});
+  const d=await r.json();
+  if(r.ok){ msg.style.color='#4ade80'; msg.textContent='تم الحفظ ✅ (أقل إصدار: '+d.min+')'; loadVersion(); }
+  else { msg.style.color='#f87171'; msg.textContent=d.error||'تأكد من صيغة الإصدار مثل 2.0'; }
+}
+
+// ===== الرابط السرّي =====
+let PANEL_URL='';
+async function loadPanel(){
+  try{
+    const d=await (await fetch('/api/admin/panel',{headers:H})).json();
+    PANEL_URL=location.origin+d.path;
+    document.getElementById('panelBox').textContent=PANEL_URL;
+  }catch(e){}
+}
+function copyPanel(){
+  const m=document.getElementById('panelMsg');
+  const done=()=>{ m.style.color='#4ade80'; m.textContent='تم النسخ ✅'; };
+  if(navigator.clipboard) navigator.clipboard.writeText(PANEL_URL).then(done).catch(()=>{m.textContent=PANEL_URL;});
+  else { m.textContent=PANEL_URL; }
+}
+async function rotatePanel(){
+  if(!confirm('تغيير الرابط السرّي؟ الرابط القديم ما يشتغل بعدها.')) return;
+  const r=await fetch('/api/admin/panel/rotate',{method:'POST',headers:H,body:JSON.stringify({})});
+  const d=await r.json();
+  if(r.ok){
+    PANEL_URL=location.origin+d.path;
+    document.getElementById('panelBox').textContent=PANEL_URL;
+    const m=document.getElementById('panelMsg'); m.style.color='#4ade80';
+    m.textContent='تم التغيير ✅ احفظ الرابط الجديد. سنحوّلك إليه الآن…';
+    setTimeout(()=>location.href=d.path, 1500);   // اللوحة الحالية صارت على رابط قديم
+  }
+}
+
+load(); loadDg(); loadPkgs(); loadTts(); loadSubs(); loadApp(); loadVersion(); loadPanel();
 </script>
 </body>
 </html>

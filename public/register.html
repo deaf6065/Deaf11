@@ -36,7 +36,9 @@
   </div>
 <script>
 if(localStorage.getItem('token'))
-  location.href = localStorage.getItem('role')==='admin' ? '/admin.html' : '/home.html';
+  if(localStorage.getItem('role')==='admin')
+    fetch('/api/me',{headers:{'Authorization':'Bearer '+localStorage.getItem('token')}}).then(r=>r.json()).then(d=>location.href=d.panel||'/home.html').catch(()=>location.href='/home.html');
+  else location.href='/home.html';
 
 async function reg(){
   const err=document.getElementById('err'); err.textContent='';

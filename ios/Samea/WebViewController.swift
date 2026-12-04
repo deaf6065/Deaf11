@@ -5,6 +5,8 @@ import WebKit
 final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDelegate {
 
     private let startURL = "https://samea.ipa-ahmad.com/"
+    // إصدار التطبيق المثبّت — ارفعه مع كل بناء جديد (1.0 ← 1.1 ← 2.0)
+    private let appVersion = "1.0"
     private var webView: WKWebView!
 
     override func viewDidLoad() {
@@ -18,6 +20,11 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
         let prefs = WKWebpagePreferences()
         prefs.allowsContentJavaScript = true
         cfg.defaultWebpagePreferences = prefs
+
+        // نبلّغ الموقع بإصدار التطبيق ومنصّته (يستخدمها نظام إجبار التحديث)
+        let js = "window.SameaApp = { version: '\(appVersion)', platform: 'ios' };"
+        let script = WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+        cfg.userContentController.addUserScript(script)
 
         webView = WKWebView(frame: .zero, configuration: cfg)
         webView.uiDelegate = self

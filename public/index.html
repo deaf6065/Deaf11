@@ -80,8 +80,11 @@
   </div>
 <script>
 // لو داخل أصلاً، ودّه للتطبيق مباشرة
-if(localStorage.getItem('token'))
-  location.href = localStorage.getItem('role')==='admin' ? '/admin.html' : '/home.html';
+if(localStorage.getItem('token')){
+  if(localStorage.getItem('role')==='admin')
+    fetch('/api/me',{headers:{'Authorization':'Bearer '+localStorage.getItem('token')}}).then(r=>r.json()).then(d=>location.href=d.panel||'/home.html').catch(()=>location.href='/home.html');
+  else location.href='/home.html';
+}
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadPkgs(){

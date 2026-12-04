@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import crypto from 'crypto';
+import fs from 'fs';
 import http from 'http';
 import { spawn } from 'child_process';
 import { WebSocketServer, WebSocket } from 'ws';
@@ -17,6 +18,15 @@ const upload = multer({ limits: { fileSize: 25 * 1024 * 1024 } }); // 25MB حد 
 
 app.use(express.json());
 app.use(express.static('public'));
+
+// ===== لوحة التحكم السرّية =====
+// admin.html موجود خارج المجلد العام، فـ /admin.html ما يفتح لأحد.
+// نقدّمها فقط على رابط سرّي /p/<ADMIN_SLUG> يعرفه الأدمن وحده.
+const ADMIN_HTML = fs.readFileSync(new URL('./private/admin.html', import.meta.url), 'utf8');
+app.get('/p/:slug', (req, res) => {
+  if (req.params.slug !== adminSlug()) return res.status(404).type('text/plain').send('Not found');
+  res.type('html').send(ADMIN_HTML);
+});
 
 // ===== إعدادات Telnyx (المكالمات) =====
 // تُقرأ من قاعدة البيانات أولاً (من لوحة التحكم)، وإلا من متغيّرات البيئة (.env)
@@ -119,6 +129,20 @@ function adminOnly(req, res, next) {
 function subsEnforced() { return cfg('SUBS_ENFORCE') === '1'; }
 // المفتاح الرئيسي: هل التطبيق شغّال للمستخدمين؟ الافتراضي: شغّال (إلا إذا أوقفه الأدمن)
 function appEnabled() { return cfg('APP_OFF') !== '1'; }
+
+// ===== الإصدار وإجبار التحديث =====
+// أقل إصدار مسموح: أي تطبيق مثبّت أقدم منه يتوقف ويُطلب منه التحديث.
+function minAppVersion()    { return cfg('MIN_APP_VERSION')    || '1.0'; }
+function latestAppVersion() { return cfg('LATEST_APP_VERSION') || '1.0'; }
+function updateUrl()        { return cfg('UPDATE_URL')         || 'https://ipa-ahmad.com'; }
+
+// ===== الرابط السرّي للوحة التحكم =====
+// يُولَّد عشوائياً أول مرة ويُحفظ. الأدمن يعرفه عبر /api/me أو من داخل اللوحة.
+function adminSlug() {
+  let s = cfg('ADMIN_SLUG');
+  if (!s) { s = crypto.randomBytes(9).toString('base64url'); setCfg('ADMIN_SLUG', s); }
+  return s;
+}
 function activeSub(username) {
   const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
   if (!u) return false;                    // مستخدم غير موجود
@@ -140,6 +164,8 @@ app.post('/api/login', (req, res) => {
     username: u.username,
     active: activeSub(u.username),
     expires: u.expires || null,
+    // الرابط السرّي للوحة التحكم — يُرسَل للأدمن فقط ولا يظهر في أي ملف عام
+    panel: u.role === 'admin' ? '/p/' + adminSlug() : undefined,
   });
 });
 
@@ -164,11 +190,26 @@ app.post('/api/register', (req, res) => {
 // ---------- معلومات المستخدم الحالي ----------
 app.get('/api/me', auth, (req, res) => {
   const u = db.prepare('SELECT username, role, expires FROM users WHERE id = ?').get(req.user.id);
-  res.json({ ...u, active: activeSub(u.username), subs_enforced: subsEnforced(), app_enabled: appEnabled() });
+  res.json({
+    ...u,
+    active: activeSub(u.username),
+    subs_enforced: subsEnforced(),
+    app_enabled: appEnabled(),
+    min_app_version: minAppVersion(),
+    latest_app_version: latestAppVersion(),
+    update_url: updateUrl(),
+    // الرابط السرّي للوحة — للأدمن فقط
+    panel: u.role === 'admin' ? '/p/' + adminSlug() : undefined,
+  });
 });
-// إعداد عام للصفحة الرئيسية — هل نعرض الباقات؟
+// إعداد عام للصفحة الرئيسية — هل نعرض الباقات؟ + معلومات الإصدار
 app.get('/api/public/config', (req, res) => {
-  res.json({ subs_enforced: subsEnforced() });
+  res.json({
+    subs_enforced: subsEnforced(),
+    min_app_version: minAppVersion(),
+    latest_app_version: latestAppVersion(),
+    update_url: updateUrl(),
+  });
 });
 // تشغيل/إطفاء الاشتراكات (الأدمن). مطفأة = الجميع يستخدم مجاناً
 app.get('/api/admin/subs', auth, adminOnly, (req, res) => {
@@ -186,6 +227,31 @@ app.get('/api/admin/appstate', auth, adminOnly, (req, res) => {
 app.post('/api/admin/appstate', auth, adminOnly, (req, res) => {
   setCfg('APP_OFF', req.body && req.body.enabled ? '0' : '1');
   res.json({ ok: true, enabled: appEnabled() });
+});
+
+// ===== إدارة الإصدار وإجبار التحديث (الأدمن) =====
+const VER_RE = /^\d{1,3}(\.\d{1,3}){0,2}$/;   // صيغة مثل 1.0 أو 2.1.3
+app.get('/api/admin/version', auth, adminOnly, (req, res) => {
+  res.json({ min: minAppVersion(), latest: latestAppVersion(), update_url: updateUrl() });
+});
+app.post('/api/admin/version', auth, adminOnly, (req, res) => {
+  const b = req.body || {};
+  if (typeof b.min === 'string'    && VER_RE.test(b.min.trim()))    setCfg('MIN_APP_VERSION', b.min.trim());
+  if (typeof b.latest === 'string' && VER_RE.test(b.latest.trim())) setCfg('LATEST_APP_VERSION', b.latest.trim());
+  if (typeof b.update_url === 'string') setCfg('UPDATE_URL', b.update_url.trim().slice(0, 300));
+  res.json({ ok: true, min: minAppVersion(), latest: latestAppVersion(), update_url: updateUrl() });
+});
+
+// ===== الرابط السرّي للوحة التحكم (الأدمن) =====
+app.get('/api/admin/panel', auth, adminOnly, (req, res) => {
+  res.json({ slug: adminSlug(), path: '/p/' + adminSlug() });
+});
+// تغيير الرابط السرّي: عشوائي، أو مخصّص إذا أرسل slug صالح
+app.post('/api/admin/panel/rotate', auth, adminOnly, (req, res) => {
+  const custom = req.body && typeof req.body.slug === 'string' ? req.body.slug.trim() : '';
+  const slug = /^[A-Za-z0-9_-]{4,40}$/.test(custom) ? custom : crypto.randomBytes(9).toString('base64url');
+  setCfg('ADMIN_SLUG', slug);
+  res.json({ ok: true, slug, path: '/p/' + slug });
 });
 
 // ===== العبارات السريعة — لكل مستخدم، يعدّلها بنفسه =====
