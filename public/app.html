@@ -21,6 +21,8 @@
   #mic.rec { background:var(--rec); animation:pulse 1.2s infinite; }
   @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
   #hint { color:var(--muted); font-size:14px; }
+  #callBtn { margin-top:4px; padding:9px 18px; border:1px solid #2a3252; border-radius:20px; background:transparent; color:var(--muted); font-size:14px; }
+  #callBtn.on { background:#14321f; color:#4ade80; border-color:#1f5134; }
   #gate { position:fixed; inset:0; background:var(--bg); display:none; place-items:center; padding:24px; text-align:center; }
   #gate .box { max-width:340px; }
   #gate input{ width:100%; padding:13px; margin:10px 0; border-radius:12px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:16px; text-align:center; }
@@ -36,6 +38,7 @@
   <footer>
     <button id="mic" onclick="toggle()">🎤</button>
     <div id="hint">اضغط للبدء</div>
+    <button id="callBtn" onclick="toggleCall()">📞 وضع المكالمة</button>
   </footer>
 
   <!-- بوابة الاشتراك -->
@@ -78,6 +81,22 @@ async function redeem(){
 
 // ===== بث مباشر عبر WebSocket — صوت خام PCM 16kHz (نص لحظي) =====
 let recording=false, ws, stream, audioCtx, srcNode, procNode;
+let callMode=false;
+
+// وضع المكالمة: يضبط المايك لالتقاط صوت المكالمة من السماعة الخارجية
+function toggleCall(){
+  callMode=!callMode;
+  const b=document.getElementById('callBtn');
+  b.classList.toggle('on', callMode);
+  if(callMode){
+    b.textContent='📞 وضع المكالمة (مُفعّل)';
+    alert('وضع المكالمة:\n\n1) حط المكالمة على السماعة الخارجية 🔊\n2) للأفضل: شغّل سمع على جهاز ثاني بجانب جوال المكالمة\n3) اضغط المايك 🎤');
+  } else {
+    b.textContent='📞 وضع المكالمة';
+  }
+  // لو كان يسجّل، نعيد التشغيل بالإعداد الجديد
+  if(recording){ stop(); setTimeout(toggle, 300); }
+}
 const cap=document.getElementById('captions');
 let interimEl=null;        // سطر مؤقت يتحدّث أثناء الكلام
 
@@ -85,7 +104,11 @@ async function toggle(){
   if(recording){ stop(); return; }
   if(!(await checkSub())) return;
   try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}});
+    // في وضع المكالمة: نوقف إلغاء الصدى وكتم الضوضاء عشان يمسك صوت السماعة
+    const cons = callMode
+      ? {channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false}
+      : {channelCount:1, echoCancellation:true,  noiseSuppression:true};
+    stream=await navigator.mediaDevices.getUserMedia({audio:cons});
   }catch(e){ alert('ما قدرنا نفتح المايك: '+e.message); return; }
 
   const proto = location.protocol==='https:' ? 'wss' : 'ws';
@@ -95,7 +118,7 @@ async function toggle(){
   ws.onopen=()=>{
     audioCtx=new (window.AudioContext||window.webkitAudioContext)();
     srcNode=audioCtx.createMediaStreamSource(stream);
-    const gain=audioCtx.createGain(); gain.gain.value=2.5;   // تقوية الصوت للمجلس
+    const gain=audioCtx.createGain(); gain.gain.value=callMode?3.5:2.5;   // تقوية أعلى في وضع المكالمة
     procNode=audioCtx.createScriptProcessor(2048,1,1);  // حزمة أصغر = إرسال أسرع
     const inRate=audioCtx.sampleRate;      // عادة 44100 أو 48000
     const outRate=16000;
