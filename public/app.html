@@ -4,54 +4,72 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>سمع</title>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>سمع — التسميات</title>
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/ios.css">
 <style>
-  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --rec:#ef4444; --text:#e8ecf5; --muted:#8a93a8; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
-  body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); }
-  header { padding:14px 18px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222a44; }
-  header b { font-size:18px; }
-  header a { color:var(--muted); font-size:13px; text-decoration:none; }
-  #sub { font-size:12px; color:var(--muted); }
-  #captions { flex:1; overflow-y:auto; padding:20px; }
-  #captions .flow { font-size:30px; line-height:1.9; font-weight:600; letter-spacing:.3px; white-space:pre-wrap; }
-  footer { padding:20px; display:grid; place-items:center; gap:10px; border-top:1px solid #222a44; }
-  #mic { width:84px; height:84px; border-radius:50%; border:0; background:var(--accent); color:#fff; font-size:34px; }
-  #mic.rec { background:var(--rec); animation:pulse 1.2s infinite; }
-  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
-  #hint { color:var(--muted); font-size:14px; }
-  #callBtn { margin-top:4px; padding:9px 18px; border:1px solid #2a3252; border-radius:20px; background:transparent; color:var(--muted); font-size:14px; }
-  #callBtn.on { background:#14321f; color:#4ade80; border-color:#1f5134; }
-  #gate { position:fixed; inset:0; background:var(--bg); display:none; place-items:center; padding:24px; text-align:center; }
-  #gate .box { max-width:340px; }
-  #gate input{ width:100%; padding:13px; margin:10px 0; border-radius:12px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:16px; text-align:center; }
-  #gate button{ width:100%; padding:13px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-size:16px; font-weight:600; }
+  /* تخطيط خاص بشاشة التسميات: عنوان ثابت + نص يتدفّق + رصيف المايك فوق شريط التنقّل */
+  body{display:flex;flex-direction:column;min-height:100%;}
+  #captions{flex:1;overflow-y:auto;padding:20px 18px;
+    padding-bottom:calc(var(--mic-dock,150px) + var(--tabbar-h) + var(--sab) + 10px);}
+  #captions .flow{font-size:30px;line-height:1.9;font-weight:700;letter-spacing:.2px;white-space:pre-wrap;}
+  #first{color:var(--text3);font-weight:500;font-size:22px;text-align:center;margin-top:30px;}
+  /* رصيف المايك — زجاجي فوق شريط التنقّل */
+  .mic-dock{position:fixed;left:0;right:0;bottom:calc(var(--tabbar-h) + var(--sab));z-index:55;
+    display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 18px 18px;
+    background:linear-gradient(to top, rgba(7,8,13,.96) 60%, rgba(7,8,13,0));
+    }
+  #mic{width:82px;height:82px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:34px;
+    box-shadow:0 10px 30px rgba(10,132,255,.45);transition:.15s;}
+  #mic:active{transform:scale(.94);}
+  #mic.rec{background:var(--red);box-shadow:0 10px 30px rgba(255,69,58,.5);animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+  #hint{color:var(--text3);font-size:14px;font-weight:600;}
+  #callBtn{padding:9px 18px;border:1px solid var(--stroke);border-radius:20px;background:var(--card2);color:var(--text2);font-size:13.5px;font-weight:600;}
+  #callBtn.on{background:rgba(48,209,88,.16);color:#7ff0a3;border-color:#2e8f4f;}
+  /* بوابة الاشتراك */
+  #gate{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;padding:24px;text-align:center;z-index:100;}
+  #gate .box{max-width:340px;width:100%;}
+  #gate h2{font-size:22px;margin-bottom:16px;}
+  #gate input{width:100%;padding:14px;margin:10px 0;border-radius:var(--radius-sm);border:1px solid var(--stroke);background:var(--card);color:var(--text);font-size:16px;text-align:center;}
 </style>
 </head>
 <body>
-  <header>
-    <div><b>👂 سمع</b><div id="sub"></div></div>
-    <div><a href="/talk.html" style="margin-left:16px">💬 محادثة</a><a href="/speak.html" style="margin-left:16px">🗣️ تكلم</a><a href="/understand.html" style="margin-left:16px">📝 افهم الصوت</a><a href="/whatsapp.html" style="margin-left:16px">💚 واتساب</a><a onclick="clearText()" style="margin-left:16px">مسح</a><a onclick="logout()">خروج</a></div>
-  </header>
-  <div id="captions"><div class="flow" id="first" style="color:var(--muted);font-weight:400">اضغط المايك وابدأ الكلام…</div></div>
-  <footer>
+  <div class="ios-nav"><div class="row"><div>
+    <h1>التسميات</h1><div class="sub" id="sub">يسمع ويكتب لك فوراً 👂</div>
+  </div><div class="act">
+    <button class="icon-btn" onclick="clearText()" title="مسح">🧹</button>
+    <button class="icon-btn" onclick="location.href='/home.html'" title="رجوع">‹</button>
+  </div></div></div>
+
+  <div id="captions"><div id="first">اضغط المايك وابدأ الكلام… 🎤<br><span style="font-size:15px">بيظهر الكلام هنا كتابة</span></div></div>
+
+  <div class="mic-dock">
     <button id="mic" onclick="toggle()">🎤</button>
     <div id="hint">اضغط للبدء</div>
     <button id="callBtn" onclick="toggleCall()">📞 وضع المكالمة</button>
-  </footer>
+  </div>
 
   <!-- بوابة الاشتراك -->
   <div id="gate"><div class="box">
     <h2>🔒 اشتراكك منتهي</h2>
-    <a href="/subscribe.html" style="display:block;background:var(--accent);color:#fff;padding:13px;border-radius:12px;text-decoration:none;font-weight:600;margin:4px 0 16px">💳 عرض الباقات والاشتراك</a>
-    <p style="color:var(--muted);font-size:13px">أو فعّل كود اشتراك:</p>
+    <a href="/subscribe.html" class="btn" style="text-decoration:none;margin-bottom:16px">💳 عرض الباقات والاشتراك</a>
+    <p style="color:var(--text3);font-size:13px">أو فعّل كود اشتراك:</p>
     <input id="code" placeholder="SAMEA-XXXX-XXXX">
-    <button onclick="redeem()">تفعيل</button>
-    <p id="gerr" style="color:#f87171;min-height:18px"></p>
-    <a onclick="logout()" style="color:var(--muted);font-size:13px">خروج</a>
+    <button class="btn green" onclick="redeem()">تفعيل</button>
+    <p id="gerr" style="color:#ff6b6b;min-height:18px"></p>
+    <a onclick="logout()" style="color:var(--text3);font-size:13px">خروج</a>
   </div></div>
+
+  <nav class="tabbar">
+    <a href="/home.html"><span class="ti">🏠</span>الرئيسية</a>
+    <a class="on" href="/app.html"><span class="ti">👂</span>تسميات</a>
+    <a href="/speak.html"><span class="ti">🗣️</span>تكلم</a>
+    <a href="/understand.html"><span class="ti">📝</span>افهم</a>
+    <a href="/whatsapp.html"><span class="ti">💚</span>واتساب</a>
+  </nav>
 
 <script>
 const token = localStorage.getItem('token');
@@ -67,7 +85,7 @@ async function checkSub(){
   if(d.expires){
     const left = Math.ceil((d.expires-Date.now())/86400000);
     document.getElementById('sub').textContent = d.active ? `متبقٍ ${left} يوم` : 'منتهي';
-  } else if(d.role==='admin'){ document.getElementById('sub').textContent='أدمن'; }
+  } else if(d.role==='admin'){ document.getElementById('sub').textContent='حساب أدمن'; }
   if(!d.active){ document.getElementById('gate').style.display='grid'; return false; }
   document.getElementById('gate').style.display='none';
   return true;

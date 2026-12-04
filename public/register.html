@@ -36,7 +36,7 @@
   </div>
 <script>
 if(localStorage.getItem('token'))
-  location.href = localStorage.getItem('role')==='admin' ? '/admin.html' : '/app.html';
+  location.href = localStorage.getItem('role')==='admin' ? '/admin.html' : '/home.html';
 
 async function reg(){
   const err=document.getElementById('err'); err.textContent='';
@@ -51,7 +51,7 @@ async function reg(){
   // في وضع التجربة المجاني ندخله التطبيق مباشرة، وإلا لصفحة الباقات
   let enforced=false;
   try{ const c=await (await fetch('/api/public/config')).json(); enforced=!!c.subs_enforced; }catch(e){}
-  location.href = enforced ? '/subscribe.html' : '/app.html';
+  location.href = enforced ? '/subscribe.html' : '/home.html';
 }
 document.getElementById('p').addEventListener('keydown',e=>{if(e.key==='Enter')reg();});
 </script>

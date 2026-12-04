@@ -81,7 +81,7 @@
 <script>
 // لو داخل أصلاً، ودّه للتطبيق مباشرة
 if(localStorage.getItem('token'))
-  location.href = localStorage.getItem('role')==='admin' ? '/admin.html' : '/app.html';
+  location.href = localStorage.getItem('role')==='admin' ? '/admin.html' : '/home.html';
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadPkgs(){

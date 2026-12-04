@@ -4,63 +4,64 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>سمع — محادثة</title>
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="stylesheet" href="/ios.css">
 <style>
-  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --rec:#ef4444; --me:#22c55e; --text:#e8ecf5; --muted:#8a93a8; }
-  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
-  body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); }
-  header { padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222a44; }
-  header b { font-size:17px; }
-  header a { color:var(--muted); font-size:13px; text-decoration:none; margin-left:14px; }
-
-  /* الجزء العلوي: كلام الطرف الثاني */
-  #heard { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; }
-  #heard .label { color:var(--muted); font-size:13px; margin-bottom:8px; }
-  #heard .flow { font-size:28px; line-height:1.8; font-weight:600; white-space:pre-wrap; }
-
+  body{display:flex;flex-direction:column;min-height:100%;}
+  /* كلام الطرف الثاني */
+  #heard{flex:1;overflow-y:auto;padding:18px;
+    padding-bottom:calc(var(--dock,230px) + var(--tabbar-h) + var(--sab) + 10px);}
+  #heard .label{color:var(--text3);font-size:13px;font-weight:700;margin-bottom:10px;}
+  #heard .flow{font-size:28px;line-height:1.85;font-weight:700;white-space:pre-wrap;}
+  #heard .flow.empty{color:var(--text3);font-weight:500;font-size:22px;text-align:center;margin-top:24px;}
+  /* رصيف الإدخال أسفل الشاشة فوق شريط التنقّل */
+  .dock{position:fixed;left:0;right:0;bottom:calc(var(--tabbar-h) + var(--sab));z-index:55;
+    display:flex;flex-direction:column;gap:12px;padding:14px 16px 16px;
+    background:rgba(7,8,13,.92);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+    border-top:1px solid var(--stroke-soft);}
+  .microw{display:flex;align-items:center;gap:12px;justify-content:center;}
+  #mic{width:54px;height:54px;border-radius:50%;border:0;background:var(--blue);color:#fff;font-size:24px;flex:0 0 auto;
+    box-shadow:0 6px 20px rgba(10,132,255,.4);transition:.15s;}
+  #mic:active{transform:scale(.94);}
+  #mic.rec{background:var(--red);box-shadow:0 6px 20px rgba(255,69,58,.5);animation:pulse 1.2s infinite;}
+  @keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  #micHint{color:var(--text3);font-size:13px;font-weight:600;}
+  .quick{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;}
+  .quick button{padding:8px 14px;border:1px solid var(--stroke);border-radius:20px;background:var(--card2);color:var(--text);font-size:14px;font-weight:600;}
+  .inrow{display:flex;gap:8px;}
+  #reply{flex:1;padding:14px;border-radius:14px;border:1px solid var(--stroke);background:var(--card);color:var(--text);font-size:17px;}
+  #reply:focus{outline:none;border-color:var(--blue);}
+  #send{padding:14px 20px;border:0;border-radius:14px;background:var(--green);color:#042;font-size:16px;font-weight:800;}
   /* عرض ردّك كبير على الشاشة */
-  #bigReply { position:fixed; inset:0; background:rgba(5,8,18,.97); display:none; place-items:center; padding:30px; text-align:center; z-index:30; }
-  #bigReply div { font-size:46px; font-weight:700; line-height:1.6; color:#fff; }
-  #bigReply small { position:absolute; bottom:40px; color:var(--muted); font-size:16px; }
-
-  /* شريط الإدخال السفلي */
-  footer { border-top:1px solid #222a44; padding:12px; display:flex; flex-direction:column; gap:10px; }
-  .microw { display:flex; align-items:center; gap:12px; justify-content:center; }
-  #mic { width:56px; height:56px; border-radius:50%; border:0; background:var(--accent); color:#fff; font-size:24px; flex:0 0 auto; }
-  #mic.rec { background:var(--rec); animation:pulse 1.2s infinite; }
-  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
-  #micHint { color:var(--muted); font-size:13px; }
-  .inrow { display:flex; gap:8px; }
-  #reply { flex:1; padding:14px; border-radius:14px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:17px; }
-  #send { padding:14px 20px; border:0; border-radius:14px; background:var(--me); color:#fff; font-size:16px; font-weight:700; }
-  .quick { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
-  .quick button { padding:8px 14px; border:1px solid #2a3252; border-radius:20px; background:transparent; color:var(--text); font-size:14px; }
-
-  #gate { position:fixed; inset:0; background:var(--bg); display:none; place-items:center; padding:24px; text-align:center; z-index:40; }
-  #gate .box{max-width:340px}
-  #gate input{width:100%;padding:13px;margin:10px 0;border-radius:12px;border:1px solid #2a3252;background:#0e1424;color:var(--text);font-size:16px;text-align:center}
-  #gate button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600}
+  #bigReply{position:fixed;inset:0;background:rgba(5,8,18,.97);display:none;place-items:center;padding:30px;text-align:center;z-index:90;}
+  #bigReply div{font-size:46px;font-weight:800;line-height:1.6;color:#fff;}
+  #bigReply small{position:absolute;bottom:40px;color:var(--text3);font-size:16px;}
+  /* بوابة الاشتراك */
+  #gate{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;padding:24px;text-align:center;z-index:100;}
+  #gate .box{max-width:340px;width:100%;}
+  #gate h2{font-size:22px;margin-bottom:16px;}
+  #gate input{width:100%;padding:14px;margin:10px 0;border-radius:var(--radius-sm);border:1px solid var(--stroke);background:var(--card);color:var(--text);font-size:16px;text-align:center;}
 </style>
 </head>
 <body>
-  <header>
-    <b>💬 محادثة</b>
-    <div>
-      <a href="/app.html">تسميات</a>
-      <a href="/speak.html">🗣️ تكلم</a>
-      <a onclick="clearAll()">مسح</a>
-      <a onclick="logout()">خروج</a>
-    </div>
-  </header>
+  <div class="ios-nav"><div class="row"><div>
+    <h1>محادثة</h1><div class="sub">هو يتكلم ← تقرأ · تكتب ← ينطق 💬</div>
+  </div><div class="act">
+    <button class="icon-btn" onclick="clearAll()" title="مسح">🧹</button>
+    <button class="icon-btn" onclick="location.href='/home.html'" title="رجوع">‹</button>
+  </div></div></div>
 
   <!-- كلام الطرف الثاني (صوت -> نص) -->
   <div id="heard">
     <div class="label">👂 كلام الشخص الثاني:</div>
-    <div class="flow" id="flow" style="color:var(--muted);font-weight:400">اضغط المايك وخلّه يتكلم…</div>
+    <div class="flow empty" id="flow">اضغط المايك وخلّه يتكلم…</div>
   </div>
 
-  <!-- ردّك -->
-  <footer>
+  <!-- رصيف الإدخال -->
+  <div class="dock">
     <div class="microw">
       <button id="mic" onclick="toggleMic()">🎤</button>
       <span id="micHint">اضغط ليسمع كلامه</span>
@@ -70,7 +71,7 @@
       <input id="reply" placeholder="اكتب ردّك هنا…" enterkeyhint="send">
       <button id="send" onclick="speakReply()">🔊 رد</button>
     </div>
-  </footer>
+  </div>
 
   <!-- عرض الرد بالكبير -->
   <div id="bigReply" onclick="this.style.display='none'">
@@ -81,13 +82,21 @@
   <!-- بوابة الاشتراك -->
   <div id="gate"><div class="box">
     <h2>🔒 اشتراكك منتهي</h2>
-    <a href="/subscribe.html" style="display:block;background:var(--accent);color:#fff;padding:13px;border-radius:12px;text-decoration:none;font-weight:600;margin:4px 0 16px">💳 عرض الباقات والاشتراك</a>
-    <p style="color:var(--muted);font-size:13px">أو فعّل كود اشتراك:</p>
+    <a href="/subscribe.html" class="btn" style="text-decoration:none;margin-bottom:16px">💳 عرض الباقات والاشتراك</a>
+    <p style="color:var(--text3);font-size:13px">أو فعّل كود اشتراك:</p>
     <input id="code" placeholder="SAMEA-XXXX-XXXX">
-    <button onclick="redeem()">تفعيل</button>
-    <p id="gerr" style="color:#f87171;min-height:18px"></p>
-    <a onclick="logout()" style="color:var(--muted);font-size:13px">خروج</a>
+    <button class="btn green" onclick="redeem()">تفعيل</button>
+    <p id="gerr" style="color:#ff6b6b;min-height:18px"></p>
+    <a onclick="logout()" style="color:var(--text3);font-size:13px">خروج</a>
   </div></div>
+
+  <nav class="tabbar">
+    <a href="/home.html"><span class="ti">🏠</span>الرئيسية</a>
+    <a href="/app.html"><span class="ti">👂</span>تسميات</a>
+    <a href="/speak.html"><span class="ti">🗣️</span>تكلم</a>
+    <a href="/understand.html"><span class="ti">📝</span>افهم</a>
+    <a href="/whatsapp.html"><span class="ti">💚</span>واتساب</a>
+  </nav>
 
 <script>
 const token=localStorage.getItem('token');
@@ -141,7 +150,7 @@ let recording=false, ws, stream, audioCtx, srcNode, procNode;
 const flow=document.getElementById('flow');
 let finalText='';
 function render(interim){
-  flow.style.color='var(--text)'; flow.style.fontWeight='600';
+  flow.classList.remove('empty');
   flow.textContent=finalText+(interim?(finalText?'\n':'')+interim:'');
   document.getElementById('heard').scrollTop=1e9;
 }
@@ -150,7 +159,7 @@ function showText(t,final){
   if(final){ finalText=(finalText+'\n'+t).trim(); if(finalText.length>1200)finalText=finalText.slice(-1200); render(''); }
   else render(t);
 }
-function clearAll(){ finalText=''; flow.textContent='…'; }
+function clearAll(){ finalText=''; flow.classList.add('empty'); flow.textContent='اضغط المايك وخلّه يتكلم…'; }
 
 async function toggleMic(){
   if(recording){ stopMic(); return; }
@@ -183,9 +192,9 @@ async function toggleMic(){
     recording=true;
     document.getElementById('mic').classList.add('rec');
     document.getElementById('micHint').textContent='يستمع… اضغط للإيقاف';
-    if(!finalText) flow.textContent='';
+    if(!finalText){ flow.classList.remove('empty'); flow.textContent=''; }
   };
-  ws.onmessage=(ev)=>{ let d;try{d=JSON.parse(ev.data);}catch{return;} if(d.error){flow.textContent='⚠️ '+d.error;stopMic();if(d.error.includes('اشتراك'))checkSub();return;} if(d.text!==undefined)showText(d.text,d.final); };
+  ws.onmessage=(ev)=>{ let d;try{d=JSON.parse(ev.data);}catch{return;} if(d.error){flow.classList.remove('empty');flow.textContent='⚠️ '+d.error;stopMic();if(d.error.includes('اشتراك'))checkSub();return;} if(d.text!==undefined)showText(d.text,d.final); };
   ws.onerror=()=>{}; ws.onclose=()=>{ if(recording) stopMic(); };
 }
 function stopMic(){

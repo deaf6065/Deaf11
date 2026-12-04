@@ -3,7 +3,7 @@
   "short_name": "سمع",
   "lang": "ar",
   "dir": "rtl",
-  "start_url": "/app.html",
+  "start_url": "/home.html",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
