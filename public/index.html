@@ -55,15 +55,24 @@
       <a class="ghost" href="/login.html">عندي حساب — دخول</a>
     </div>
 
-    <div class="sec-title">💳 الباقات</div>
-    <div class="sec-sub">اشترك بالدفع الآمن عبر سلة (مدى · Apple&nbsp;Pay · STC&nbsp;Pay).<br>بعد الدفع يوصلك كود — أنشئ حسابك وفعّله.</div>
-    <div id="pkgs"></div>
+    <div id="paidBlock" style="display:none">
+      <div class="sec-title">💳 الباقات</div>
+      <div class="sec-sub">اشترك بالدفع الآمن عبر سلة (مدى · Apple&nbsp;Pay · STC&nbsp;Pay).<br>بعد الدفع يوصلك كود — أنشئ حسابك وفعّله.</div>
+      <div id="pkgs"></div>
 
-    <div class="note">
-      <b>كيف أبدأ؟</b><br>
-      1️⃣ اضغط «أنشئ حساب جديد» واختر اسم وكلمة مرور<br>
-      2️⃣ اختر باقة وادفع عبر سلة → يوصلك كود<br>
-      3️⃣ فعّل الكود داخل التطبيق ويشتغل فوراً 🎉
+      <div class="note">
+        <b>كيف أبدأ؟</b><br>
+        1️⃣ اضغط «أنشئ حساب جديد» واختر اسم وكلمة مرور<br>
+        2️⃣ اختر باقة وادفع عبر سلة → يوصلك كود<br>
+        3️⃣ فعّل الكود داخل التطبيق ويشتغل فوراً 🎉
+      </div>
+    </div>
+
+    <div id="freeBlock" style="display:none">
+      <div class="note" style="text-align:center">
+        🎉 <b>جرّبه الآن مجاناً!</b><br>
+        أنشئ حساب وادخل مباشرة — كل المزايا مفتوحة.
+      </div>
     </div>
 
     <footer>👂 سمع — تسميات توضيحية بالعربي</footer>
@@ -75,6 +84,12 @@ if(localStorage.getItem('token'))
 
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadPkgs(){
+  // وضع التجربة؟ نخفي الباقات ونعرض دعوة مجانية
+  let enforced=false;
+  try{ const c=await (await fetch('/api/public/config')).json(); enforced=!!c.subs_enforced; }catch(e){}
+  document.getElementById('paidBlock').style.display = enforced ? 'block' : 'none';
+  document.getElementById('freeBlock').style.display = enforced ? 'none' : 'block';
+  if(!enforced) return;   // ما نحتاج نحمّل الباقات
   try{
     const r=await fetch('/api/public/packages'); const d=await r.json();
     const pk=d.packages||[];

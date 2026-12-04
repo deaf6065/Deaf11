@@ -48,8 +48,10 @@ async function reg(){
   if(!r.ok){ err.textContent=d.error||'تعذّر إنشاء الحساب'; return; }
   localStorage.setItem('token', d.token);
   localStorage.setItem('role', d.role);
-  // حساب جديد = بدون اشتراك → نودّيه لصفحة الباقات مباشرة
-  location.href='/subscribe.html';
+  // في وضع التجربة المجاني ندخله التطبيق مباشرة، وإلا لصفحة الباقات
+  let enforced=false;
+  try{ const c=await (await fetch('/api/public/config')).json(); enforced=!!c.subs_enforced; }catch(e){}
+  location.href = enforced ? '/subscribe.html' : '/app.html';
 }
 document.getElementById('p').addEventListener('keydown',e=>{if(e.key==='Enter')reg();});
 </script>

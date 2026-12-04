@@ -40,9 +40,20 @@
       <a href="/app.html">👂 تسميات</a>
       <a href="/talk.html">💬 محادثة</a>
       <a href="/speak.html">🗣️ تكلم</a>
+      <a href="/understand.html">📝 افهم الصوت</a>
       <a href="/whatsapp.html">💚 واتساب</a>
       <a href="/subscribe.html">💳 الباقات</a>
     </div>
+  </div>
+
+  <div class="card">
+    <h2>🔓 وضع الاشتراك</h2>
+    <p id="subsState" style="font-size:14px;margin:0 0 10px"></p>
+    <button onclick="toggleSubs()" id="subsBtn" style="width:100%">...</button>
+    <p style="font-size:12px;color:var(--muted);margin:8px 0 0">
+      مطفأة = التطبيق مفتوح للجميع مجاناً (وضع التجربة).<br>
+      مشغّلة = يتطلّب اشتراك/كود لاستخدام المزايا.
+    </p>
   </div>
 
   <div class="card">
@@ -232,7 +243,24 @@ async function genCodes(){
   const box=document.getElementById('codeOut');
   box.style.display='block'; box.textContent=d.codes.join('\n');
 }
-load(); loadDg(); loadPkgs(); loadTts();
+async function loadSubs(){
+  try{
+    const d=await (await fetch('/api/admin/subs',{headers:H})).json();
+    const on=!!d.enforced;
+    document.getElementById('subsState').innerHTML = on
+      ? '🔒 الاشتراكات <b style="color:#f59e0b">مشغّلة</b> — المستخدم يحتاج اشتراك.'
+      : '🟢 وضع التجربة <b style="color:#4ade80">مفتوح للجميع مجاناً</b>.';
+    const b=document.getElementById('subsBtn');
+    b.textContent = on ? '🔓 أطفئ الاشتراكات (افتح للكل مجاناً)' : '🔒 شغّل الاشتراكات (طلب دفع)';
+  }catch(e){}
+}
+async function toggleSubs(){
+  const cur=document.getElementById('subsBtn').textContent.includes('شغّل'); // الزر يشغّل = حالياً مطفأة
+  const r=await fetch('/api/admin/subs',{method:'POST',headers:{...H,'Content-Type':'application/json'},
+    body:JSON.stringify({enforced:cur})});
+  if(r.ok) loadSubs();
+}
+load(); loadDg(); loadPkgs(); loadTts(); loadSubs();
 </script>
 </body>
 </html>

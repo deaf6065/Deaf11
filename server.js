@@ -115,10 +115,13 @@ function adminOnly(req, res, next) {
   if (req.user.role !== 'admin') return res.status(403).json({ error: 'للأدمن فقط' });
   next();
 }
+// هل الاشتراكات مُفعّلة؟ الافتراضي: مطفأة (وضع تجربة مجاني للجميع) حتى يشغّلها الأدمن
+function subsEnforced() { return cfg('SUBS_ENFORCE') === '1'; }
 function activeSub(username) {
   const u = db.prepare('SELECT * FROM users WHERE username = ?').get(username);
-  if (!u) return false;
+  if (!u) return false;                    // مستخدم غير موجود
   if (u.role === 'admin') return true;
+  if (!subsEnforced()) return true;        // وضع التجربة المجاني: الكل مفتوح
   if (!u.expires) return false;            // ما عنده اشتراك
   return u.expires > Date.now();           // لسا ساري؟
 }
@@ -159,7 +162,19 @@ app.post('/api/register', (req, res) => {
 // ---------- معلومات المستخدم الحالي ----------
 app.get('/api/me', auth, (req, res) => {
   const u = db.prepare('SELECT username, role, expires FROM users WHERE id = ?').get(req.user.id);
-  res.json({ ...u, active: activeSub(u.username) });
+  res.json({ ...u, active: activeSub(u.username), subs_enforced: subsEnforced() });
+});
+// إعداد عام للصفحة الرئيسية — هل نعرض الباقات؟
+app.get('/api/public/config', (req, res) => {
+  res.json({ subs_enforced: subsEnforced() });
+});
+// تشغيل/إطفاء الاشتراكات (الأدمن). مطفأة = الجميع يستخدم مجاناً
+app.get('/api/admin/subs', auth, adminOnly, (req, res) => {
+  res.json({ enforced: subsEnforced() });
+});
+app.post('/api/admin/subs', auth, adminOnly, (req, res) => {
+  setCfg('SUBS_ENFORCE', req.body && req.body.enforced ? '1' : '0');
+  res.json({ ok: true, enforced: subsEnforced() });
 });
 
 // ---------- تفعيل كود اشتراك ----------
