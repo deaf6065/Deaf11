@@ -195,15 +195,26 @@ wss.on('connection', (client, req) => {
   const dg = new WebSocket(dgUrl, { headers: { Authorization: 'Token ' + key } });
 
   let dgOpen = false;
+  let bytesIn = 0;        // كم بايت صوت وصلنا من المتصفح
+  let bytesToDg = 0;      // كم بايت أرسلنا إلى Deepgram
+  let dgMsgs = 0;         // كم رسالة رجّعها Deepgram
   const queue = [];
   // كل 8 ثوانٍ نرسل نبضة إبقاء حتى لا يغلق Deepgram الاتصال عند الصمت
   const keepAlive = setInterval(() => {
     if (dgOpen && dg.readyState === 1) dg.send(JSON.stringify({ type: 'KeepAlive' }));
   }, 8000);
-  dg.on('open', () => { dgOpen = true; queue.forEach(b => dg.send(b)); queue.length = 0; });
+  dg.on('open', () => {
+    dgOpen = true;
+    console.log('DG open ✓ queued=' + queue.length);
+    queue.forEach(b => { dg.send(b); bytesToDg += b.length || 0; });
+    queue.length = 0;
+  });
   dg.on('message', (data) => {
+    dgMsgs++;
     try {
       const msg = JSON.parse(data.toString());
+      // سجّل أي رسالة ليست نصاً (Metadata / Error / UtteranceEnd) لمعرفة السبب
+      if (msg.type && msg.type !== 'Results') console.log('DG msg type=' + msg.type + ' ' + JSON.stringify(msg).slice(0, 300));
       const alt = msg.channel?.alternatives?.[0];
       if (alt && alt.transcript) {
         // نبني النص مع رقم المتحدث لو توفّر
@@ -238,13 +249,23 @@ wss.on('connection', (client, req) => {
     });
   });
   dg.on('error', (e) => { console.error('Deepgram error:', e.message); clearInterval(keepAlive); try { client.send(JSON.stringify({ error: 'انقطع محرك التفريغ' })); } catch {} });
-  dg.on('close', (code, reason) => { console.error('Deepgram closed:', code, reason.toString()); clearInterval(keepAlive); try { client.close(); } catch {} });
+  dg.on('close', (code, reason) => {
+    console.error(`Deepgram closed: ${code} reason="${reason.toString()}" | صوت وصلنا=${bytesIn}بايت أرسلنا=${bytesToDg} رسائل=${dgMsgs}`);
+    clearInterval(keepAlive);
+    try { client.close(); } catch {}
+  });
 
   // صوت من المتصفح -> Deepgram
   client.on('message', (chunk) => {
-    if (dgOpen) dg.send(chunk); else queue.push(chunk);
+    const len = chunk.length || 0;
+    bytesIn += len;
+    if (dgOpen) { dg.send(chunk); bytesToDg += len; } else queue.push(chunk);
   });
-  client.on('close', () => { clearInterval(keepAlive); try { dg.close(); } catch {} });
+  client.on('close', () => {
+    console.log(`Client closed | صوت وصلنا=${bytesIn}بايت أرسلنا لـDG=${bytesToDg} رسائل DG=${dgMsgs}`);
+    clearInterval(keepAlive);
+    try { dg.close(); } catch {}
+  });
 });
 
 server.listen(PORT, () => console.log(`✅ سمع يعمل على المنفذ ${PORT}`));
