@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>سمع — محادثة</title>
+<style>
+  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --rec:#ef4444; --me:#22c55e; --text:#e8ecf5; --muted:#8a93a8; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
+  body { margin:0; height:100vh; display:flex; flex-direction:column; background:var(--bg); color:var(--text); }
+  header { padding:12px 16px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222a44; }
+  header b { font-size:17px; }
+  header a { color:var(--muted); font-size:13px; text-decoration:none; margin-left:14px; }
+
+  /* الجزء العلوي: كلام الطرف الثاني */
+  #heard { flex:1; overflow-y:auto; padding:18px; display:flex; flex-direction:column; }
+  #heard .label { color:var(--muted); font-size:13px; margin-bottom:8px; }
+  #heard .flow { font-size:28px; line-height:1.8; font-weight:600; white-space:pre-wrap; }
+
+  /* عرض ردّك كبير على الشاشة */
+  #bigReply { position:fixed; inset:0; background:rgba(5,8,18,.97); display:none; place-items:center; padding:30px; text-align:center; z-index:30; }
+  #bigReply div { font-size:46px; font-weight:700; line-height:1.6; color:#fff; }
+  #bigReply small { position:absolute; bottom:40px; color:var(--muted); font-size:16px; }
+
+  /* شريط الإدخال السفلي */
+  footer { border-top:1px solid #222a44; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  .microw { display:flex; align-items:center; gap:12px; justify-content:center; }
+  #mic { width:56px; height:56px; border-radius:50%; border:0; background:var(--accent); color:#fff; font-size:24px; flex:0 0 auto; }
+  #mic.rec { background:var(--rec); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+  #micHint { color:var(--muted); font-size:13px; }
+  .inrow { display:flex; gap:8px; }
+  #reply { flex:1; padding:14px; border-radius:14px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:17px; }
+  #send { padding:14px 20px; border:0; border-radius:14px; background:var(--me); color:#fff; font-size:16px; font-weight:700; }
+  .quick { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+  .quick button { padding:8px 14px; border:1px solid #2a3252; border-radius:20px; background:transparent; color:var(--text); font-size:14px; }
+
+  #gate { position:fixed; inset:0; background:var(--bg); display:none; place-items:center; padding:24px; text-align:center; z-index:40; }
+  #gate .box{max-width:340px}
+  #gate input{width:100%;padding:13px;margin:10px 0;border-radius:12px;border:1px solid #2a3252;background:#0e1424;color:var(--text);font-size:16px;text-align:center}
+  #gate button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--accent);color:#fff;font-size:16px;font-weight:600}
+</style>
+</head>
+<body>
+  <header>
+    <b>💬 محادثة</b>
+    <div>
+      <a href="/app.html">تسميات</a>
+      <a onclick="clearAll()">مسح</a>
+      <a onclick="logout()">خروج</a>
+    </div>
+  </header>
+
+  <!-- كلام الطرف الثاني (صوت -> نص) -->
+  <div id="heard">
+    <div class="label">👂 كلام الشخص الثاني:</div>
+    <div class="flow" id="flow" style="color:var(--muted);font-weight:400">اضغط المايك وخلّه يتكلم…</div>
+  </div>
+
+  <!-- ردّك -->
+  <footer>
+    <div class="microw">
+      <button id="mic" onclick="toggleMic()">🎤</button>
+      <span id="micHint">اضغط ليسمع كلامه</span>
+    </div>
+    <div class="quick" id="quick"></div>
+    <div class="inrow">
+      <input id="reply" placeholder="اكتب ردّك هنا…" enterkeyhint="send">
+      <button id="send" onclick="speakReply()">🔊 رد</button>
+    </div>
+  </footer>
+
+  <!-- عرض الرد بالكبير -->
+  <div id="bigReply" onclick="this.style.display='none'">
+    <div id="bigReplyText"></div>
+    <small>اضغط للإغلاق</small>
+  </div>
+
+  <!-- بوابة الاشتراك -->
+  <div id="gate"><div class="box">
+    <h2>🔒 اشتراكك منتهي</h2>
+    <input id="code" placeholder="SAMEA-XXXX-XXXX">
+    <button onclick="redeem()">تفعيل</button>
+    <p id="gerr" style="color:#f87171;min-height:18px"></p>
+    <a onclick="logout()" style="color:var(--muted);font-size:13px">خروج</a>
+  </div></div>
+
+<script>
+const token=localStorage.getItem('token');
+if(!token) location.href='/';
+const H={'Authorization':'Bearer '+token};
+function logout(){ localStorage.clear(); location.href='/'; }
+
+// ردود جاهزة سريعة
+const QUICK=['نعم','لا','شكراً','لحظة','ما فهمت، أعد','أنا أصم، اكتب أو تكلم بوضوح'];
+const qd=document.getElementById('quick');
+QUICK.forEach(t=>{ const b=document.createElement('button'); b.textContent=t; b.onclick=()=>{document.getElementById('reply').value=t; speakReply();}; qd.appendChild(b); });
+
+// ====== التحقق من الاشتراك ======
+async function checkSub(){
+  const r=await fetch('/api/me',{headers:H});
+  if(r.status===401){ logout(); return false; }
+  const d=await r.json();
+  if(!d.active){ document.getElementById('gate').style.display='grid'; return false; }
+  document.getElementById('gate').style.display='none'; return true;
+}
+async function redeem(){
+  const ge=document.getElementById('gerr'); ge.textContent='';
+  const r=await fetch('/api/redeem',{method:'POST',headers:{...H,'Content-Type':'application/json'},body:JSON.stringify({code:document.getElementById('code').value})});
+  const d=await r.json(); if(!r.ok){ge.textContent=d.error;return;} checkSub();
+}
+
+// ====== نطق الرد (يعمل بدون إنترنت) ======
+function speakReply(){
+  const t=document.getElementById('reply').value.trim();
+  if(!t) return;
+  // اعرضه كبير
+  document.getElementById('bigReplyText').textContent=t;
+  document.getElementById('bigReply').style.display='grid';
+  // انطقه بصوت عربي
+  try{
+    const u=new SpeechSynthesisUtterance(t);
+    u.lang='ar-SA'; u.rate=0.95; u.volume=1;
+    const voices=speechSynthesis.getVoices();
+    const ar=voices.find(v=>v.lang&&v.lang.startsWith('ar'));
+    if(ar) u.voice=ar;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }catch(e){}
+  document.getElementById('reply').value='';
+}
+document.getElementById('reply').addEventListener('keydown',e=>{if(e.key==='Enter')speakReply();});
+// تحميل الأصوات مبكراً
+if('speechSynthesis' in window){ speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged=()=>speechSynthesis.getVoices(); }
+
+// ====== كلام الطرف الثاني: صوت -> نص (بث مباشر) ======
+let recording=false, ws, stream, audioCtx, srcNode, procNode;
+const flow=document.getElementById('flow');
+let finalText='';
+function render(interim){
+  flow.style.color='var(--text)'; flow.style.fontWeight='600';
+  flow.textContent=finalText+(interim?(finalText?'\n':'')+interim:'');
+  document.getElementById('heard').scrollTop=1e9;
+}
+function showText(t,final){
+  if(!t) return;
+  if(final){ finalText=(finalText+'\n'+t).trim(); if(finalText.length>1200)finalText=finalText.slice(-1200); render(''); }
+  else render(t);
+}
+function clearAll(){ finalText=''; flow.textContent='…'; }
+
+async function toggleMic(){
+  if(recording){ stopMic(); return; }
+  if(!(await checkSub())) return;
+  try{ stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}}); }
+  catch(e){ alert('ما قدرنا نفتح المايك: '+e.message); return; }
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(`${proto}://${location.host}/stream?token=${encodeURIComponent(token)}`);
+  ws.binaryType='arraybuffer';
+  ws.onopen=()=>{
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    srcNode=audioCtx.createMediaStreamSource(stream);
+    const gain=audioCtx.createGain(); gain.gain.value=2.5;
+    procNode=audioCtx.createScriptProcessor(2048,1,1);
+    const inRate=audioCtx.sampleRate, outRate=16000;
+    procNode.onaudioprocess=(e)=>{
+      if(ws.readyState!==1) return;
+      const input=e.inputBuffer.getChannelData(0);
+      const ratio=inRate/outRate, outLen=Math.floor(input.length/ratio);
+      const pcm=new Int16Array(outLen);
+      for(let i=0;i<outLen;i++){ const s=input[Math.floor(i*ratio)]; const v=Math.max(-1,Math.min(1,s)); pcm[i]=v<0?v*0x8000:v*0x7FFF; }
+      ws.send(pcm.buffer);
+    };
+    srcNode.connect(gain); gain.connect(procNode); procNode.connect(audioCtx.destination);
+    recording=true;
+    document.getElementById('mic').classList.add('rec');
+    document.getElementById('micHint').textContent='يستمع… اضغط للإيقاف';
+    if(!finalText) flow.textContent='';
+  };
+  ws.onmessage=(ev)=>{ let d;try{d=JSON.parse(ev.data);}catch{return;} if(d.error){flow.textContent='⚠️ '+d.error;stopMic();if(d.error.includes('اشتراك'))checkSub();return;} if(d.text!==undefined)showText(d.text,d.final); };
+  ws.onerror=()=>{}; ws.onclose=()=>{ if(recording) stopMic(); };
+}
+function stopMic(){
+  recording=false;
+  try{procNode&&procNode.disconnect();srcNode&&srcNode.disconnect();}catch{}
+  if(audioCtx&&audioCtx.state!=='closed')audioCtx.close();
+  stream?.getTracks().forEach(t=>t.stop());
+  if(ws&&ws.readyState===1)ws.close();
+  document.getElementById('mic').classList.remove('rec');
+  document.getElementById('micHint').textContent='اضغط ليسمع كلامه';
+}
+checkSub();
+</script>
+</body>
+</html>
