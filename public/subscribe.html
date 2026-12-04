@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>سمع — الاشتراك</title>
+<style>
+  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --ok:#22c55e; --gold:#f59e0b; --text:#e8ecf5; --muted:#8a93a8; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--text); }
+  header { padding:14px 18px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #222a44; }
+  header b { font-size:18px; }
+  header a { color:var(--muted); font-size:14px; text-decoration:none; }
+  .wrap { max-width:520px; margin:0 auto; padding:22px 16px 44px; }
+  h1 { font-size:23px; text-align:center; margin:4px 0 6px; }
+  .sub { text-align:center; color:var(--muted); font-size:14px; line-height:1.7; margin:0 0 24px; }
+  .pkg { background:var(--card); border:1px solid #222a44; border-radius:18px; padding:22px 20px; margin-bottom:14px; text-align:center; position:relative; }
+  .pkg.best { border-color:var(--gold); }
+  .pkg .tag { position:absolute; top:-12px; right:50%; transform:translateX(50%); background:var(--gold); color:#1a1205; font-size:12px; font-weight:800; padding:4px 14px; border-radius:20px; white-space:nowrap; }
+  .pkg .price { font-size:40px; font-weight:800; line-height:1; }
+  .pkg .price span { font-size:18px; font-weight:600; color:var(--muted); }
+  .pkg .dur { color:var(--muted); font-size:16px; margin:6px 0 18px; }
+  .pkg a.buy { display:block; background:var(--ok); color:#fff; padding:14px; border-radius:12px; text-decoration:none; font-size:17px; font-weight:700; }
+  .pkg a.buy.off { background:#2a3252; color:var(--muted); pointer-events:none; }
+  .code { background:var(--card); border:1px solid #222a44; border-radius:18px; padding:20px; margin-top:24px; }
+  .code h2 { font-size:16px; margin:0 0 12px; text-align:center; }
+  .code input { width:100%; padding:13px; border-radius:12px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:16px; text-align:center; letter-spacing:1px; }
+  .code button { width:100%; margin-top:10px; padding:13px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-size:16px; font-weight:600; }
+  .msg { text-align:center; min-height:20px; margin-top:10px; font-size:14px; }
+</style>
+</head>
+<body>
+  <header>
+    <b>👂 سمع</b>
+    <a href="/app.html">رجوع ↩</a>
+  </header>
+  <div class="wrap">
+    <h1>اختر باقتك</h1>
+    <p class="sub">الدفع الآمن عبر سلة (مدى · Apple&nbsp;Pay · STC&nbsp;Pay).<br>بعد الدفع يوصلك كود تفعيل — فعّله بالأسفل ويشتغل التطبيق فوراً.</p>
+    <div id="pkgs"></div>
+
+    <div class="code">
+      <h2>🎟️ عندك كود؟ فعّله هنا</h2>
+      <input id="code" placeholder="SAMEA-XXXX-XXXX" autocapitalize="characters">
+      <button onclick="redeem()">تفعيل الاشتراك</button>
+      <div class="msg" id="msg"></div>
+    </div>
+  </div>
+<script>
+const token=localStorage.getItem('token');
+if(!token) location.href='/';
+const H={'Authorization':'Bearer '+token};
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function loadPkgs(){
+  const r=await fetch('/api/packages',{headers:H});
+  if(r.status===401){ localStorage.clear(); location.href='/'; return; }
+  const d=await r.json();
+  const pk=d.packages||[];
+  const best=pk.reduce((a,b)=>((b.months||0)>((a&&a.months)||0)?b:a),null);
+  document.getElementById('pkgs').innerHTML=pk.map(p=>{
+    const isBest=best&&p.id===best.id;
+    const buy=p.url
+      ? `<a class="buy" href="${esc(p.url)}" target="_blank" rel="noopener">اشترك عبر سلة 🛒</a>`
+      : `<a class="buy off">قريباً</a>`;
+    return `<div class="pkg${isBest?' best':''}">
+      ${isBest?'<div class="tag">الأوفر 🔥</div>':''}
+      <div class="price">${esc(p.price)} <span>ريال</span></div>
+      <div class="dur">${esc(p.label||(p.months+' شهر'))}</div>
+      ${buy}
+    </div>`;
+  }).join('') || '<p class="sub">لا توجد باقات بعد.</p>';
+}
+async function redeem(){
+  const m=document.getElementById('msg'); m.style.color='var(--muted)'; m.textContent='جارٍ التفعيل…';
+  const r=await fetch('/api/redeem',{method:'POST',headers:{...H,'Content-Type':'application/json'},
+    body:JSON.stringify({code:document.getElementById('code').value})});
+  const d=await r.json();
+  if(!r.ok){ m.style.color='#f87171'; m.textContent=d.error||'خطأ'; return; }
+  m.style.color='#4ade80'; m.textContent='تم التفعيل ✅ جارٍ الدخول…';
+  setTimeout(()=>location.href='/app.html',900);
+}
+document.getElementById('code').addEventListener('keydown',e=>{if(e.key==='Enter')redeem();});
+loadPkgs();
+</script>
+</body>
+</html>

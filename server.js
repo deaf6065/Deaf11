@@ -52,6 +52,20 @@ function dgMarkDead(id, err) {
   if (k) { k.dead = true; k.err = err; k.deadAt = Date.now(); dgKeysSave(arr); }
 }
 function dgNewId() { return Math.random().toString(36).slice(2, 10); }
+
+// ===== باقات الاشتراك (روابط سلة) =====
+function pkgsDefault() {
+  return [
+    { id: 'p1', price: 100, months: 3,  label: '3 شهور',    url: '' },
+    { id: 'p2', price: 200, months: 6,  label: '6 شهور',    url: '' },
+    { id: 'p3', price: 300, months: 12, label: 'سنة كاملة', url: '' },
+  ];
+}
+function pkgsGet() {
+  try { const r = JSON.parse(cfg('PACKAGES') || '[]'); if (Array.isArray(r) && r.length) return r; } catch {}
+  return pkgsDefault();
+}
+function pkgsSave(arr) { setCfg('PACKAGES', JSON.stringify(arr)); }
 const telnyxKey  = () => cfg('TELNYX_API_KEY').replace(/[^\x21-\x7e]/g, '');
 const telnyxConn = () => cfg('TELNYX_CONNECTION_ID').trim();
 const telnyxFrom = () => cfg('TELNYX_NUMBER').trim();
@@ -309,6 +323,34 @@ app.post('/api/admin/deepgram/enable', auth, adminOnly, (req, res) => {
   const arr = dgKeysRaw();
   const k = arr.find(x => x.id === id);
   if (k) { k.dead = false; k.err = ''; dgKeysSave(arr); }
+  res.json({ ok: true });
+});
+
+// ================= باقات الاشتراك (روابط سلة) =================
+// للمستخدم: عرض الباقات في شاشة الاشتراك
+app.get('/api/packages', auth, (req, res) => {
+  res.json({ packages: pkgsGet().map(p => ({ id: p.id, price: p.price, months: p.months, label: p.label, url: p.url || '' })) });
+});
+// للأدمن: نفس البيانات للتحرير
+app.get('/api/admin/packages', auth, adminOnly, (req, res) => {
+  res.json({ packages: pkgsGet() });
+});
+// حفظ الباقات (السعر/المدة/الاسم/رابط سلة)
+app.post('/api/admin/packages', auth, adminOnly, (req, res) => {
+  const inc = Array.isArray(req.body?.packages) ? req.body.packages : [];
+  const out = pkgsGet().map((p, i) => {
+    const b = inc.find(x => x && x.id === p.id) || inc[i] || {};
+    let url = (typeof b.url === 'string') ? b.url.trim().slice(0, 300) : (p.url || '');
+    if (url && !/^https?:\/\//i.test(url)) url = 'https://' + url;   // نكمّل البروتوكول لو ناقص
+    return {
+      id: p.id,
+      price: Math.max(0, parseInt(b.price) || p.price),
+      months: Math.max(1, parseInt(b.months) || p.months),
+      label: (typeof b.label === 'string' && b.label.trim()) ? b.label.trim().slice(0, 40) : p.label,
+      url,
+    };
+  });
+  pkgsSave(out);
   res.json({ ok: true });
 });
 

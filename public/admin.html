@@ -39,6 +39,7 @@
     <div class="apps">
       <a href="/app.html">👂 تسميات</a>
       <a href="/talk.html">💬 محادثة</a>
+      <a href="/subscribe.html">💳 الباقات</a>
     </div>
   </div>
 
@@ -75,6 +76,16 @@
     </div>
     <table style="margin-top:12px"><thead><tr><th>المفتاح</th><th>الاسم</th><th>الحالة</th><th></th></tr></thead>
     <tbody id="dgList"></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>💳 باقات الاشتراك (روابط سلة)</h2>
+    <p style="font-size:13px;color:var(--muted);margin:0 0 12px">
+      حط رابط منتج سلة لكل باقة. ولّد أكواد بنفس المدة من قسم 🎟️ فوق، وحطّها في منتج سلة (منتج رقمي) عشان تُسلّم للمشتري تلقائياً.
+    </p>
+    <div id="pkgRows" style="display:flex;flex-direction:column;gap:12px"></div>
+    <div class="row" style="margin-top:12px"><button class="ok" onclick="savePkgs()">حفظ الباقات</button></div>
+    <p id="pkgMsg" style="font-size:13px;min-height:18px;margin:6px 0 0"></p>
   </div>
 
   <div class="card">
@@ -146,6 +157,33 @@ async function enableDg(id){
   await fetch('/api/admin/deepgram/enable',{method:'POST',headers:H,body:JSON.stringify({id})});
   loadDg();
 }
+let PKGS=[];
+async function loadPkgs(){
+  const r=await fetch('/api/admin/packages',{headers:H}); if(!r.ok) return;
+  PKGS=(await r.json()).packages||[];
+  document.getElementById('pkgRows').innerHTML=PKGS.map((p,i)=>`
+    <div style="border:1px solid #2a3252;border-radius:12px;padding:12px">
+      <div class="row" style="margin-bottom:8px">
+        <input type="number" value="${p.price}" id="pk_price_${i}" placeholder="السعر" style="max-width:100px">
+        <input type="number" value="${p.months}" id="pk_months_${i}" placeholder="شهور" style="max-width:90px">
+        <input value="${(p.label||'').replace(/"/g,'&quot;')}" id="pk_label_${i}" placeholder="الاسم الظاهر">
+      </div>
+      <input value="${(p.url||'').replace(/"/g,'&quot;')}" id="pk_url_${i}" placeholder="رابط منتج سلة (https://...)" autocapitalize="off">
+    </div>`).join('');
+}
+async function savePkgs(){
+  const msg=document.getElementById('pkgMsg'); msg.style.color='var(--muted)'; msg.textContent='جارٍ الحفظ…';
+  const packages=PKGS.map((p,i)=>({
+    id:p.id,
+    price:document.getElementById('pk_price_'+i).value,
+    months:document.getElementById('pk_months_'+i).value,
+    label:document.getElementById('pk_label_'+i).value,
+    url:document.getElementById('pk_url_'+i).value,
+  }));
+  const r=await fetch('/api/admin/packages',{method:'POST',headers:H,body:JSON.stringify({packages})});
+  if(r.ok){ msg.style.color='#4ade80'; msg.textContent='تم الحفظ ✅'; loadPkgs(); }
+  else { msg.style.color='#f87171'; msg.textContent='فشل الحفظ'; }
+}
 async function genCodes(){
   const r=await fetch('/api/admin/codes',{method:'POST',headers:H,
     body:JSON.stringify({count:parseInt(cc.value)||1,days:parseInt(cd.value)||30})});
@@ -153,7 +191,7 @@ async function genCodes(){
   const box=document.getElementById('codeOut');
   box.style.display='block'; box.textContent=d.codes.join('\n');
 }
-load(); loadDg();
+load(); loadDg(); loadPkgs();
 </script>
 </body>
 </html>
