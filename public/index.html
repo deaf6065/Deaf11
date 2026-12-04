@@ -3,45 +3,96 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>سمع — تسجيل الدخول</title>
+<title>سمع — تسميات توضيحية بالعربي</title>
+<link rel="manifest" href="/manifest.json">
 <style>
-  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --text:#e8ecf5; --muted:#8a93a8; }
-  * { box-sizing:border-box; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
-  body { margin:0; min-height:100vh; display:grid; place-items:center; background:var(--bg); color:var(--text); padding:16px; }
-  .card { width:100%; max-width:380px; background:var(--card); border:1px solid #222a44; border-radius:20px; padding:28px; }
-  h1 { margin:0 0 4px; font-size:26px; text-align:center; }
-  p.sub { margin:0 0 22px; text-align:center; color:var(--muted); font-size:14px; }
-  label { display:block; font-size:13px; color:var(--muted); margin:14px 0 6px; }
-  input { width:100%; padding:13px; border-radius:12px; border:1px solid #2a3252; background:#0e1424; color:var(--text); font-size:16px; }
-  button { width:100%; margin-top:22px; padding:14px; border:0; border-radius:12px; background:var(--accent); color:#fff; font-size:17px; font-weight:600; }
-  button:active { opacity:.85; }
-  .err { color:#f87171; font-size:14px; text-align:center; margin-top:14px; min-height:18px; }
+  :root { --bg:#0b1020; --card:#141a2e; --accent:#3b82f6; --ok:#22c55e; --gold:#f59e0b; --text:#e8ecf5; --muted:#97a1b8; }
+  * { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif; }
+  body { background:linear-gradient(180deg,#0b1020,#0e1530); color:var(--text); }
+  .wrap { max-width:560px; margin:0 auto; padding:40px 18px 50px; }
+  .hero { text-align:center; margin-bottom:34px; }
+  .hero .logo { font-size:60px; font-weight:800; }
+  .hero .logo .ear { filter:drop-shadow(0 4px 14px rgba(59,130,246,.5)); }
+  .hero h1 { font-size:27px; font-weight:800; margin:16px 0 10px; line-height:1.4; }
+  .hero h1 span { color:var(--accent); }
+  .hero p { color:var(--muted); font-size:16px; line-height:1.8; }
+  .feats { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin:22px 0 4px; }
+  .feats .f { background:var(--card); border:1px solid #232c48; border-radius:14px; padding:10px 14px; font-size:14px; }
+  .cta { display:flex; flex-direction:column; gap:10px; margin:28px 0 8px; }
+  .cta a { display:block; text-align:center; padding:15px; border-radius:14px; text-decoration:none; font-size:17px; font-weight:700; }
+  .cta a.primary { background:var(--accent); color:#fff; }
+  .cta a.ghost { background:transparent; border:1px solid #2a3252; color:var(--text); }
+  .sec-title { text-align:center; font-size:21px; font-weight:800; margin:40px 0 6px; }
+  .sec-sub { text-align:center; color:var(--muted); font-size:14px; line-height:1.7; margin-bottom:22px; }
+  .pkg { background:var(--card); border:1px solid #232c48; border-radius:18px; padding:20px; margin-bottom:14px; text-align:center; position:relative; }
+  .pkg.best { border-color:var(--gold); }
+  .pkg .tag { position:absolute; top:-12px; right:50%; transform:translateX(50%); background:var(--gold); color:#1a1205; font-size:12px; font-weight:800; padding:4px 14px; border-radius:20px; white-space:nowrap; }
+  .pkg .price { font-size:38px; font-weight:800; line-height:1; }
+  .pkg .price span { font-size:17px; font-weight:600; color:var(--muted); }
+  .pkg .dur { color:var(--muted); font-size:16px; margin:5px 0 16px; }
+  .pkg a.buy { display:block; background:var(--ok); color:#fff; padding:14px; border-radius:12px; text-decoration:none; font-size:16px; font-weight:700; }
+  .pkg a.buy.off { background:#2a3252; color:var(--muted); pointer-events:none; }
+  .note { background:#0e1424; border:1px solid #232c48; border-radius:16px; padding:18px; color:var(--muted); font-size:14px; line-height:1.9; margin-top:20px; }
+  .note b { color:var(--text); }
+  footer { text-align:center; color:var(--muted); font-size:13px; margin-top:34px; }
 </style>
 </head>
 <body>
-  <div class="card">
-    <h1>👂 سمع</h1>
-    <p class="sub">تسميات توضيحية مباشرة بالعربي</p>
-    <label>اسم المستخدم</label>
-    <input id="u" autocapitalize="off" autocomplete="username">
-    <label>كلمة المرور</label>
-    <input id="p" type="password" autocomplete="current-password">
-    <button onclick="login()">دخول</button>
-    <div class="err" id="err"></div>
+  <div class="wrap">
+    <div class="hero">
+      <div class="logo"><span class="ear">👂</span> سمع</div>
+      <h1>يكتب <span>الكلام</span> اللي حولك<br>مباشرة بالعربي</h1>
+      <p>تطبيق للصُّمّ وضعاف السمع. اضغط المايك ويظهر كلام الناس نصّاً فوري — في المجالس، المحاضرات، والمواعيد.</p>
+      <div class="feats">
+        <div class="f">🎤 تسميات مباشرة</div>
+        <div class="f">💬 محادثة ورد</div>
+        <div class="f">📱 يعمل كتطبيق</div>
+      </div>
+    </div>
+
+    <div class="cta">
+      <a class="primary" href="/register.html">✨ أنشئ حساب جديد</a>
+      <a class="ghost" href="/login.html">عندي حساب — دخول</a>
+    </div>
+
+    <div class="sec-title">💳 الباقات</div>
+    <div class="sec-sub">اشترك بالدفع الآمن عبر سلة (مدى · Apple&nbsp;Pay · STC&nbsp;Pay).<br>بعد الدفع يوصلك كود — أنشئ حسابك وفعّله.</div>
+    <div id="pkgs"></div>
+
+    <div class="note">
+      <b>كيف أبدأ؟</b><br>
+      1️⃣ اضغط «أنشئ حساب جديد» واختر اسم وكلمة مرور<br>
+      2️⃣ اختر باقة وادفع عبر سلة → يوصلك كود<br>
+      3️⃣ فعّل الكود داخل التطبيق ويشتغل فوراً 🎉
+    </div>
+
+    <footer>👂 سمع — تسميات توضيحية بالعربي</footer>
   </div>
 <script>
-async function login(){
-  const err = document.getElementById('err'); err.textContent='';
-  const r = await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({username:u.value.trim(),password:p.value})});
-  const d = await r.json();
-  if(!r.ok){ err.textContent = d.error || 'خطأ'; return; }
-  localStorage.setItem('token', d.token);
-  localStorage.setItem('role', d.role);
-  location.href = d.role==='admin' ? '/admin.html' : '/app.html';
+// لو داخل أصلاً، ودّه للتطبيق مباشرة
+if(localStorage.getItem('token'))
+  location.href = localStorage.getItem('role')==='admin' ? '/admin.html' : '/app.html';
+
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadPkgs(){
+  try{
+    const r=await fetch('/api/public/packages'); const d=await r.json();
+    const pk=d.packages||[];
+    const best=pk.reduce((a,b)=>((b.months||0)>((a&&a.months)||0)?b:a),null);
+    document.getElementById('pkgs').innerHTML=pk.map(p=>{
+      const isBest=best&&p.id===best.id;
+      const buy=p.url
+        ? `<a class="buy" href="${esc(p.url)}" target="_blank" rel="noopener">اشترك عبر سلة 🛒</a>`
+        : `<a class="buy off">قريباً</a>`;
+      return `<div class="pkg${isBest?' best':''}">
+        ${isBest?'<div class="tag">الأوفر 🔥</div>':''}
+        <div class="price">${esc(p.price)} <span>ريال</span></div>
+        <div class="dur">${esc(p.label||(p.months+' شهر'))}</div>
+        ${buy}</div>`;
+    }).join('');
+  }catch(e){}
 }
-document.getElementById('p').addEventListener('keydown',e=>{if(e.key==='Enter')login();});
-if(localStorage.getItem('token')) location.href = localStorage.getItem('role')==='admin'?'/admin.html':'/app.html';
+loadPkgs();
 </script>
 </body>
 </html>

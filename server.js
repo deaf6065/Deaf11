@@ -137,6 +137,24 @@ app.post('/api/login', (req, res) => {
   });
 });
 
+// ---------- تسجيل ذاتي (حساب جديد) ----------
+app.post('/api/register', (req, res) => {
+  let { username, password } = req.body || {};
+  username = (username || '').trim().toLowerCase();
+  password = password || '';
+  if (!/^[a-z0-9_.]{3,20}$/.test(username))
+    return res.status(400).json({ error: 'اسم المستخدم: 3-20 حرف إنجليزي أو أرقام فقط' });
+  if (password.length < 4)
+    return res.status(400).json({ error: 'كلمة المرور قصيرة (4 أحرف على الأقل)' });
+  const exists = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+  if (exists) return res.status(409).json({ error: 'اسم المستخدم مستخدم — اختر غيره' });
+  // الحساب الجديد يبدأ بدون اشتراك فعّال (منتهي) حتى يشتري/يفعّل كود
+  const info = db.prepare('INSERT INTO users (username, password, role, expires, created) VALUES (?,?,?,?,?)')
+    .run(username, bcrypt.hashSync(password, 10), 'user', Date.now(), Date.now());
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  res.json({ token: sign(u), role: 'user', username: u.username, active: false });
+});
+
 // ---------- معلومات المستخدم الحالي ----------
 app.get('/api/me', auth, (req, res) => {
   const u = db.prepare('SELECT username, role, expires FROM users WHERE id = ?').get(req.user.id);
@@ -329,6 +347,10 @@ app.post('/api/admin/deepgram/enable', auth, adminOnly, (req, res) => {
 // ================= باقات الاشتراك (روابط سلة) =================
 // للمستخدم: عرض الباقات في شاشة الاشتراك
 app.get('/api/packages', auth, (req, res) => {
+  res.json({ packages: pkgsGet().map(p => ({ id: p.id, price: p.price, months: p.months, label: p.label, url: p.url || '' })) });
+});
+// عام (بدون دخول): لعرض الباقات في الصفحة الرئيسية
+app.get('/api/public/packages', (req, res) => {
   res.json({ packages: pkgsGet().map(p => ({ id: p.id, price: p.price, months: p.months, label: p.label, url: p.url || '' })) });
 });
 // للأدمن: نفس البيانات للتحرير
