@@ -18,10 +18,18 @@ app.use(express.json());
 app.use(express.static('public'));
 
 // ===== إعدادات Telnyx (المكالمات) =====
-const TELNYX_KEY  = (process.env.TELNYX_API_KEY || '').replace(/[^\x21-\x7e]/g, '');
-const TELNYX_CONN = (process.env.TELNYX_CONNECTION_ID || '').trim();
-const TELNYX_FROM = (process.env.TELNYX_NUMBER || '').trim();
+// تُقرأ من قاعدة البيانات أولاً (من لوحة التحكم)، وإلا من متغيّرات البيئة (.env)
 const PUBLIC_URL  = (process.env.PUBLIC_URL || 'https://samea.ipa-ahmad.com').replace(/\/$/, '');
+function cfg(key) {
+  try { const r = db.prepare('SELECT value FROM settings WHERE key = ?').get(key); if (r && r.value) return r.value; } catch {}
+  return process.env[key] || '';
+}
+function setCfg(key, value) {
+  db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
+}
+const telnyxKey  = () => cfg('TELNYX_API_KEY').replace(/[^\x21-\x7e]/g, '');
+const telnyxConn = () => cfg('TELNYX_CONNECTION_ID').trim();
+const telnyxFrom = () => cfg('TELNYX_NUMBER').trim();
 const callOwner = new Map();   // call_control_id -> username
 const userCall  = new Map();   // username -> call_control_id
 const callFeeds = new Map();   // username -> Set(ws)  (متصفحات المستخدم لعرض النص)
@@ -30,7 +38,7 @@ async function telnyx(path, body) {
   try {
     const r = await fetch('https://api.telnyx.com/v2' + path, {
       method: 'POST',
-      headers: { Authorization: 'Bearer ' + TELNYX_KEY, 'Content-Type': 'application/json' },
+      headers: { Authorization: 'Bearer ' + telnyxKey(), 'Content-Type': 'application/json' },
       body: JSON.stringify(body || {}),
     });
     const data = await r.json().catch(() => ({}));
@@ -189,12 +197,51 @@ app.get('/api/admin/codes', auth, adminOnly, (req, res) => {
   res.json(db.prepare('SELECT * FROM codes ORDER BY id DESC LIMIT 200').all());
 });
 
+// إعدادات المكالمات (Telnyx) — عرض الحالة (لا نرجّع المفتاح كاملاً)
+app.get('/api/admin/settings', auth, adminOnly, (req, res) => {
+  const key = telnyxKey();
+  res.json({
+    telnyx_api_key_set: !!key,
+    telnyx_api_key_hint: key ? '•••• ' + key.slice(-4) : '',
+    telnyx_connection_id: telnyxConn(),
+    telnyx_number: telnyxFrom(),
+  });
+});
+
+// حفظ إعدادات المكالمات (من لوحة التحكم)
+app.post('/api/admin/settings', auth, adminOnly, (req, res) => {
+  const b = req.body || {};
+  // المفتاح: نحفظه فقط لو أرسل قيمة جديدة غير فارغة (حتى لا نمسحه بالخطأ)
+  if (typeof b.telnyx_api_key === 'string' && b.telnyx_api_key.trim())
+    setCfg('TELNYX_API_KEY', b.telnyx_api_key.replace(/[^\x21-\x7e]/g, ''));
+  if (typeof b.telnyx_connection_id === 'string')
+    setCfg('TELNYX_CONNECTION_ID', b.telnyx_connection_id.trim());
+  if (typeof b.telnyx_number === 'string') {
+    let num = b.telnyx_number.replace(/[^\d+]/g, '');
+    if (num && !num.startsWith('+')) num = '+' + num;
+    setCfg('TELNYX_NUMBER', num);
+  }
+  res.json({ ok: true });
+});
+
+// اختبار إعدادات Telnyx (يتأكد أن المفتاح صالح)
+app.get('/api/admin/telnyx-check', auth, adminOnly, async (req, res) => {
+  if (!telnyxKey()) return res.json({ ok: false, msg: 'ما فيه مفتاح' });
+  try {
+    const r = await fetch('https://api.telnyx.com/v2/connections?page[size]=1', {
+      headers: { Authorization: 'Bearer ' + telnyxKey() },
+    });
+    if (r.ok) return res.json({ ok: true, msg: 'المفتاح صالح ✅' });
+    return res.json({ ok: false, msg: 'المفتاح غير صالح (' + r.status + ')' });
+  } catch (e) { res.json({ ok: false, msg: 'تعذّر الاتصال بـ Telnyx' }); }
+});
+
 // ================= المكالمات عبر Telnyx =================
 // بدء مكالمة: السيرفر يتصل بالطرف الثاني، Telnyx يفرّغ الكلام ويرسله لنا
 app.post('/api/call/start', auth, async (req, res) => {
   if (!activeSub(req.user.username)) return res.status(402).json({ error: 'اشتراكك منتهي. فعّل كود للمتابعة.' });
-  if (!TELNYX_KEY || !TELNYX_CONN || !TELNYX_FROM)
-    return res.status(503).json({ error: 'المكالمات غير مفعّلة بعد (أضف مفاتيح Telnyx في الخادم).' });
+  if (!telnyxKey() || !telnyxConn() || !telnyxFrom())
+    return res.status(503).json({ error: 'المكالمات غير مفعّلة بعد (أضف مفاتيح Telnyx من لوحة التحكم).' });
   let to = (req.body?.to || '').replace(/[^\d+]/g, '');
   if (!to) return res.status(400).json({ error: 'اكتب رقم صحيح' });
   if (!to.startsWith('+')) { to = to.startsWith('00') ? '+' + to.slice(2) : to.startsWith('0') ? '+966' + to.slice(1) : '+' + to; }
@@ -202,7 +249,7 @@ app.post('/api/call/start', auth, async (req, res) => {
   const prev = userCall.get(req.user.username);
   if (prev) { telnyx(`/calls/${prev}/actions/hangup`, {}); cleanupCall(prev); }
   const r = await telnyx('/calls', {
-    connection_id: TELNYX_CONN, to, from: TELNYX_FROM,
+    connection_id: telnyxConn(), to, from: telnyxFrom(),
     webhook_url: PUBLIC_URL + '/telnyx/webhook',
     timeout_secs: 30,
   });

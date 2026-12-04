@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS codes (
   used_at   INTEGER,
   created    INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS settings (
+  key   TEXT PRIMARY KEY,                      -- اسم الإعداد (مثل TELNYX_API_KEY)
+  value TEXT                                   -- قيمته
+);
 `);
 
 // إنشاء حساب أدمن افتراضي أول مرة فقط

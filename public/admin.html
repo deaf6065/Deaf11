@@ -64,6 +64,21 @@
   </div>
 
   <div class="card">
+    <h2>📞 إعدادات المكالمات (Telnyx)</h2>
+    <p id="tnxState" style="font-size:13px;color:var(--muted);margin:0 0 10px"></p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="tnxKey" placeholder="TELNYX API Key (يبدأ بـ KEY...)" autocapitalize="off">
+      <input id="tnxConn" placeholder="Connection ID (معرّف samea)" autocapitalize="off">
+      <input id="tnxNum" placeholder="الرقم (+1...)" autocapitalize="off" inputmode="tel">
+      <div class="row">
+        <button class="ok" onclick="saveTelnyx()">حفظ</button>
+        <button onclick="checkTelnyx()">فحص المفتاح</button>
+      </div>
+      <p id="tnxMsg" style="font-size:13px;min-height:18px;margin:4px 0 0"></p>
+    </div>
+  </div>
+
+  <div class="card">
     <h2>👥 المستخدمون</h2>
     <table><thead><tr><th>#</th><th>المستخدم</th><th>النوع</th><th>الاشتراك</th><th></th></tr></thead>
     <tbody id="users"></tbody></table>
@@ -96,6 +111,34 @@ async function delUser(id){
   if(!confirm('حذف المستخدم؟')) return;
   await fetch('/api/admin/users/'+id,{method:'DELETE',headers:H}); load();
 }
+async function loadTelnyx(){
+  const r=await fetch('/api/admin/settings',{headers:H});
+  if(!r.ok) return;
+  const d=await r.json();
+  document.getElementById('tnxState').textContent =
+    (d.telnyx_api_key_set?('المفتاح محفوظ ('+d.telnyx_api_key_hint+') ✅'):'لا يوجد مفتاح بعد ❌')
+    + (d.telnyx_number?(' · الرقم: '+d.telnyx_number):'');
+  document.getElementById('tnxConn').value = d.telnyx_connection_id||'';
+  document.getElementById('tnxNum').value  = d.telnyx_number||'';
+}
+async function saveTelnyx(){
+  const msg=document.getElementById('tnxMsg'); msg.style.color='var(--muted)'; msg.textContent='جارٍ الحفظ…';
+  const body={
+    telnyx_connection_id:document.getElementById('tnxConn').value.trim(),
+    telnyx_number:document.getElementById('tnxNum').value.trim(),
+  };
+  const k=document.getElementById('tnxKey').value.trim();
+  if(k) body.telnyx_api_key=k;
+  const r=await fetch('/api/admin/settings',{method:'POST',headers:H,body:JSON.stringify(body)});
+  if(r.ok){ msg.style.color='#4ade80'; msg.textContent='تم الحفظ ✅'; document.getElementById('tnxKey').value=''; loadTelnyx(); }
+  else { msg.style.color='#f87171'; msg.textContent='فشل الحفظ'; }
+}
+async function checkTelnyx(){
+  const msg=document.getElementById('tnxMsg'); msg.style.color='var(--muted)'; msg.textContent='جارٍ الفحص…';
+  const r=await fetch('/api/admin/telnyx-check',{headers:H});
+  const d=await r.json();
+  msg.style.color=d.ok?'#4ade80':'#f87171'; msg.textContent=d.msg;
+}
 async function genCodes(){
   const r=await fetch('/api/admin/codes',{method:'POST',headers:H,
     body:JSON.stringify({count:parseInt(cc.value)||1,days:parseInt(cd.value)||30})});
@@ -103,7 +146,7 @@ async function genCodes(){
   const box=document.getElementById('codeOut');
   box.style.display='block'; box.textContent=d.codes.join('\n');
 }
-load();
+load(); loadTelnyx();
 </script>
 </body>
 </html>
