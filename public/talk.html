@@ -151,14 +151,19 @@ function clearAll(){ finalText=''; flow.textContent='…'; }
 
 async function toggleMic(){
   if(recording){ stopMic(); return; }
+  // مهم للآيفون: ننشئ سياق الصوت ونشغّله فوراً داخل ضغطة المستخدم
+  if(!audioCtx || audioCtx.state==='closed')
+    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  try{ await audioCtx.resume(); }catch{}
   if(!(await checkSub())) return;
   try{ stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true}}); }
   catch(e){ alert('ما قدرنا نفتح المايك: '+e.message); return; }
+  try{ await audioCtx.resume(); }catch{}
   const proto=location.protocol==='https:'?'wss':'ws';
   ws=new WebSocket(`${proto}://${location.host}/stream?token=${encodeURIComponent(token)}`);
   ws.binaryType='arraybuffer';
   ws.onopen=()=>{
-    audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+    if(audioCtx.state==='suspended') audioCtx.resume();   // تأكيد التشغيل على الآيفون
     srcNode=audioCtx.createMediaStreamSource(stream);
     const gain=audioCtx.createGain(); gain.gain.value=2.5;
     procNode=audioCtx.createScriptProcessor(2048,1,1);
