@@ -158,7 +158,7 @@ function activeSub(username) {
 function offTitle()   { return cfg('OFF_TITLE')   || 'التطبيق موقوف مؤقتاً'; }
 function offMessage() { return cfg('OFF_MESSAGE') || 'نعتذر، التطبيق متوقف للصيانة حالياً. جرّب لاحقاً إن شاء الله 🙏'; }
 
-// ===== دخول ضيف (بدون تسجيل) — للتطبيق المجاني من المتاجر =====
+// ===== دخول ضيف (بدون تسجيل) — للتطبيق المجاني من متجرنا (ipa-ahmad) =====
 app.post('/api/guest', (req, res) => {
   const id = 'guest:' + crypto.randomBytes(6).toString('hex');
   const token = jwt.sign({ id, username: id, role: 'guest' }, SECRET, { expiresIn: '60d' });

@@ -184,7 +184,7 @@ markTheme();
     } else if(d.active && d.expires){
       info.textContent='ساري — متبقٍ '+Math.ceil((d.expires-Date.now())/86400000)+' يوم';
     } else {
-      // الاشتراك عبر المتصفح (سفاري) فقط — ما نعرض رابط دفع داخل التطبيق (قوانين المتاجر)
+      // الاشتراك عبر المتصفح (سفاري) فقط — ما نعرض رابط دفع داخل التطبيق (من متجرنا)
       var native=!!(window.SameaApp && window.SameaApp.version);
       info.textContent = native ? 'للاشتراك: افتح الموقع من المتصفح' : 'منتهي — فعّل اشتراك';
       if(!native) document.getElementById('subRow').onclick=()=>location.href='/subscribe.html';

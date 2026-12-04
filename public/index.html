@@ -90,7 +90,7 @@ var IS_NATIVE = !!(window.SameaApp && window.SameaApp.version);
     else location.href='/home.html';
     return;
   }
-  // التطبيق من المتجر = مجاني بدون تسجيل: ندخل ضيف مباشرة
+  // التطبيق من متجرنا = مجاني بدون تسجيل: ندخل ضيف مباشرة
   if(IS_NATIVE){
     fetch('/api/guest',{method:'POST'})
       .then(r=>r.json())
