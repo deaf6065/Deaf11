@@ -223,6 +223,20 @@ wss.on('connection', (client, req) => {
       }
     } catch {}
   });
+  // لو رفض Deepgram الاتصال (مفتاح غلط/منتهي) نلتقط رد HTTP ونبيّن السبب
+  dg.on('unexpected-response', (reqo, resp) => {
+    let body = '';
+    resp.on('data', d => body += d.toString());
+    resp.on('end', () => {
+      console.error('Deepgram rejected:', resp.statusCode, body);
+      clearInterval(keepAlive);
+      let msg = 'محرك التفريغ رفض الاتصال';
+      if (resp.statusCode === 401 || resp.statusCode === 403) msg = 'مفتاح التفريغ غير صالح — جدّد المفتاح';
+      else if (resp.statusCode === 402) msg = 'رصيد التفريغ منتهي — جدّد الاشتراك في Deepgram';
+      try { client.send(JSON.stringify({ error: msg })); } catch {}
+      try { client.close(); } catch {}
+    });
+  });
   dg.on('error', (e) => { console.error('Deepgram error:', e.message); clearInterval(keepAlive); try { client.send(JSON.stringify({ error: 'انقطع محرك التفريغ' })); } catch {} });
   dg.on('close', (code, reason) => { console.error('Deepgram closed:', code, reason.toString()); clearInterval(keepAlive); try { client.close(); } catch {} });
 
