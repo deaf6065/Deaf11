@@ -6,6 +6,7 @@ import bcrypt from 'bcryptjs';
 import multer from 'multer';
 import crypto from 'crypto';
 import http from 'http';
+import { spawn } from 'child_process';
 import { WebSocketServer, WebSocket } from 'ws';
 import db from './db.js';
 
@@ -400,15 +401,40 @@ async function ttsFree(text) {
   }
   return Buffer.concat(buffers);
 }
+// (3) تغليظ الصوت لإنتاج "صوت رجّال" مجاناً من نفس الصوت الواضح — عبر ffmpeg (خفض النبرة مع ثبات السرعة)
+//     factor < 1 يخفّض النبرة (أغلظ/أقرب للرجّال). نفرض 24kHz أول عشان يشتغل مهما كان معدل الدخل.
+function pitchDown(buf, factor = 0.82) {
+  return new Promise((resolve, reject) => {
+    const sr = 24000, low = Math.round(sr * factor), tempo = (1 / factor).toFixed(4);
+    const af = `aresample=${sr},asetrate=${low},aresample=${sr},atempo=${tempo}`;
+    const ff = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-i', 'pipe:0', '-af', af, '-f', 'mp3', 'pipe:1']);
+    const out = [], err = [];
+    ff.stdout.on('data', d => out.push(d));
+    ff.stderr.on('data', d => err.push(d));
+    ff.on('error', reject);   // ffmpeg غير مُثبّت مثلاً
+    ff.on('close', code => code === 0 && out.length
+      ? resolve(Buffer.concat(out))
+      : reject(new Error('ffmpeg ' + code + ' ' + Buffer.concat(err).toString().slice(0, 120))));
+    ff.stdin.on('error', () => {});
+    ff.stdin.write(buf); ff.stdin.end();
+  });
+}
 app.get('/api/tts', auth, async (req, res) => {
   const text = (req.query.text || '').toString().trim().slice(0, 800);   // سقف للطول
   if (!text) return res.status(400).json({ error: 'لا يوجد نص' });
+  const voice = (req.query.voice || '').toString() === 'male' ? 'male' : 'female';
   try {
     let out = null;
-    try { out = await ttsGoogleCloud(text); }   // صوت رجّالي واضح لو المفتاح موجود
+    try { out = await ttsGoogleCloud(text); }   // صوت واضح لو فيه مفتاح (اختياري)
     catch (e) { console.error('GoogleTTS fail → fallback:', e.message); }
-    if (!out) out = await ttsFree(text);         // وإلا المحرك المجاني
+    if (!out) out = await ttsFree(text);         // المحرك المجاني (صوت بنت فصحى واضح)
     if (!out || !out.length) throw new Error('empty');
+    // زر "رجّال فصحى": نغلّظ نفس الصوت الواضح. لو ffmpeg غير موجود نرجع للصوت الأصلي بدل ما نفشل.
+    if (voice === 'male' && !cfg('GOOGLE_TTS_KEY')) {
+      const factor = Number(cfg('TTS_MALE_PITCH')) || 0.82;
+      try { out = await pitchDown(out, factor); }
+      catch (e) { console.error('pitch fail (keeping original):', e.message); }
+    }
     res.set('Content-Type', 'audio/mpeg');
     res.set('Content-Disposition', 'inline; filename="samea.mp3"');
     res.send(out);

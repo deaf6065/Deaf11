@@ -22,6 +22,9 @@
   .hint { font-size:12px; color:var(--muted); margin-top:6px; }
   .quick { display:flex; gap:8px; flex-wrap:wrap; }
   .quick button { padding:8px 14px; border:1px solid #2a3252; border-radius:20px; background:transparent; color:var(--text); font-size:14px; }
+  .vtog { display:flex; gap:10px; }
+  .vtog button { flex:1; padding:14px; border:1px solid #2a3252; border-radius:14px; background:#0e1424; color:var(--muted); font-size:16px; font-weight:700; }
+  .vtog button.von { background:#13324a; color:#8ecbff; border-color:#1f5a8a; }
   footer { padding:14px 16px; border-top:1px solid #222a44; display:flex; flex-direction:column; gap:10px; }
   .frow { display:flex; gap:10px; }
   #send { flex:1; padding:17px; border:0; border-radius:14px; background:var(--wa); color:#063; font-size:18px; font-weight:800; }
@@ -49,6 +52,14 @@
     </div>
 
     <div class="quick" id="quick"></div>
+
+    <div>
+      <label>نوع الصوت</label>
+      <div class="vtog">
+        <button id="vFemale" class="von" onclick="setVoice('female')">👩 بنت</button>
+        <button id="vMale" onclick="setVoice('male')">👨 رجّال (فصحى)</button>
+      </div>
+    </div>
 
     <div>
       <label>رقم المستلم (اختياري)</label>
@@ -87,16 +98,31 @@ const qd=document.getElementById('quick');
 QUICK.forEach(t=>{ const b=document.createElement('button'); b.textContent=t;
   b.onclick=()=>{ const a=document.getElementById('txt'); a.value=(a.value?a.value+' ':'')+t; a.focus(); }; qd.appendChild(b); });
 
-// تشغيل النص بصوت (بدون إنترنت)
-function play(){
-  const t=document.getElementById('txt').value.trim();
-  if(!t || !('speechSynthesis' in window)) return;
-  speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t); u.lang='ar-SA'; u.rate=0.95;
-  try{ const v=(speechSynthesis.getVoices()||[]).find(x=>x.lang&&x.lang.toLowerCase().startsWith('ar')); if(v)u.voice=v; }catch{}
-  speechSynthesis.speak(u);
+// اختيار نوع الصوت: بنت أو رجّال (فصحى)
+let voice='female';
+function setVoice(v){
+  voice=v;
+  document.getElementById('vFemale').classList.toggle('von', v==='female');
+  document.getElementById('vMale').classList.toggle('von', v==='male');
 }
-if('speechSynthesis' in window){ try{speechSynthesis.getVoices();}catch{} }
+
+// معاينة: نسمع نفس الصوت اللي بيُرسل فعلاً (من السيرفر)
+let previewAudio=null;
+async function play(){
+  const t=document.getElementById('txt').value.trim();
+  if(!t){ document.getElementById('txt').focus(); return; }
+  const btn=document.getElementById('play'); const old=btn.textContent;
+  btn.disabled=true; btn.textContent='⏳';
+  try{
+    const r=await fetch('/api/tts?voice='+voice+'&text='+encodeURIComponent(t),{headers:H});
+    if(!r.ok) throw new Error('tts');
+    const blob=await r.blob(); if(!blob.size) throw new Error('empty');
+    if(previewAudio){ try{previewAudio.pause();}catch{} }
+    previewAudio=new Audio(URL.createObjectURL(blob));
+    await previewAudio.play();
+  }catch(e){ alert('تعذّر تشغيل الصوت. جرّب مرة ثانية.'); }
+  btn.disabled=false; btn.textContent=old;
+}
 
 // إرسال صوت: نحوّل النص لملف MP3 ونشاركه (المستخدم يختار واتساب)
 async function sendVoice(){
@@ -105,7 +131,7 @@ async function sendVoice(){
   const btn=document.getElementById('send');
   const old=btn.textContent; btn.disabled=true; btn.textContent='⏳ جارٍ تجهيز الصوت…';
   try{
-    const r=await fetch('/api/tts?text='+encodeURIComponent(t),{headers:H});
+    const r=await fetch('/api/tts?voice='+voice+'&text='+encodeURIComponent(t),{headers:H});
     if(!r.ok) throw new Error('tts');
     const blob=await r.blob();
     if(!blob.size) throw new Error('empty');
