@@ -13,7 +13,15 @@ import db from './db.js';
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const SECRET = process.env.JWT_SECRET || crypto.randomBytes(32).toString('hex');
+// مفتاح توقيع الجلسات: من .env إن وُجد، وإلا نحفظ مفتاحاً ثابتاً في قاعدة البيانات
+// (حتى لا يخرج كل المستخدمين عند كل إعادة تشغيل للسيرفر).
+const SECRET = process.env.JWT_SECRET || (() => {
+  const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('JWT_SECRET');
+  if (row && row.value) return row.value;
+  const s = crypto.randomBytes(32).toString('hex');
+  db.prepare('INSERT INTO settings (key, value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run('JWT_SECRET', s);
+  return s;
+})();
 const upload = multer({ limits: { fileSize: 25 * 1024 * 1024 } }); // 25MB حد الملف الصوتي
 
 app.use(express.json());
@@ -274,6 +282,18 @@ app.post('/api/admin/version', auth, adminOnly, (req, res) => {
   if (typeof b.latest === 'string' && VER_RE.test(b.latest.trim())) setCfg('LATEST_APP_VERSION', b.latest.trim());
   if (typeof b.update_url === 'string') setCfg('UPDATE_URL', b.update_url.trim().slice(0, 300));
   res.json({ ok: true, min: minAppVersion(), latest: latestAppVersion(), update_url: updateUrl() });
+});
+
+// ===== تغيير كلمة مرور الأدمن من اللوحة =====
+app.post('/api/admin/password', auth, adminOnly, (req, res) => {
+  const b = req.body || {};
+  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (!u || !bcrypt.compareSync(b.current || '', u.password))
+    return res.status(400).json({ error: 'كلمة المرور الحالية غير صحيحة' });
+  if (!b.new || String(b.new).length < 6)
+    return res.status(400).json({ error: 'كلمة المرور الجديدة قصيرة (6 أحرف على الأقل)' });
+  db.prepare('UPDATE users SET password = ? WHERE id = ?').run(bcrypt.hashSync(String(b.new), 10), u.id);
+  res.json({ ok: true });
 });
 
 // ===== الرابط السرّي للوحة التحكم (الأدمن) =====

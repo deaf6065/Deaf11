@@ -76,6 +76,18 @@
   </div>
 
   <div class="card">
+    <h2>🔑 كلمة مرور الأدمن</h2>
+    <p style="font-size:12px;color:var(--muted);margin:0 0 10px">غيّر كلمة مرور دخولك للوحة. اختر كلمة قوية واحفظها.</p>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <input id="pwCur" type="password" placeholder="كلمة المرور الحالية" autocapitalize="off">
+      <input id="pwNew" type="password" placeholder="كلمة المرور الجديدة (6 أحرف على الأقل)" autocapitalize="off">
+      <input id="pwNew2" type="password" placeholder="أعد كتابة الجديدة" autocapitalize="off">
+      <div class="row"><button class="ok" onclick="changePass()" style="width:100%">💾 تغيير كلمة المرور</button></div>
+      <p id="pwMsg" style="font-size:13px;min-height:18px;margin:2px 0 0"></p>
+    </div>
+  </div>
+
+  <div class="card">
     <h2>🔗 روابط سمع</h2>
     <p style="font-size:12px;color:var(--muted);margin:0 0 10px">رابط التطبيق (مجاني)، ورابط الاشتراك عبر المتصفح (سفاري).</p>
     <div style="display:flex;flex-direction:column;gap:8px">
@@ -429,6 +441,19 @@ function copyLinks(){
   const m=document.getElementById('linksMsg');
   const done=()=>{ m.style.color='#4ade80'; m.textContent='تم النسخ ✅'; };
   if(navigator.clipboard) navigator.clipboard.writeText(t).then(done).catch(()=>{m.textContent=t;}); else m.textContent=t;
+}
+
+// ===== تغيير كلمة مرور الأدمن =====
+async function changePass(){
+  const m=document.getElementById('pwMsg');
+  const cur=document.getElementById('pwCur').value, np=document.getElementById('pwNew').value, np2=document.getElementById('pwNew2').value;
+  if(np!==np2){ m.style.color='#f87171'; m.textContent='الكلمتان الجديدتان غير متطابقتين'; return; }
+  m.style.color='var(--muted)'; m.textContent='جارٍ التغيير…';
+  const r=await fetch('/api/admin/password',{method:'POST',headers:H,body:JSON.stringify({current:cur,new:np})});
+  const d=await r.json();
+  if(r.ok){ m.style.color='#4ade80'; m.textContent='تم التغيير ✅';
+    document.getElementById('pwCur').value=document.getElementById('pwNew').value=document.getElementById('pwNew2').value=''; }
+  else { m.style.color='#f87171'; m.textContent=d.error||'تعذّر التغيير'; }
 }
 
 load(); loadDg(); loadPkgs(); loadTts(); loadSubs(); loadApp(); loadVersion(); loadPanel(); loadOff(); loadLinks();
