@@ -48,7 +48,16 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
             webView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
+        keepAudioSessionAlive()
         load()
+    }
+
+    // يبقي جلسة الصوت فعّالة ليستمر الاستماع أثناء المكالمة العادية وعند الخروج من التطبيق
+    private func keepAudioSessionAlive() {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, mode: .default,
+                                 options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers])
+        try? session.setActive(true)
     }
 
     // جسر الويب ← التطبيق: نطق الرد داخل المكالمة (مثل «النطق المباشر» في iOS)
