@@ -676,7 +676,12 @@ app.post('/api/call/start', auth, async (req, res) => {
     webhook_url: PUBLIC_URL + '/telnyx/webhook',
     timeout_secs: 30,
   });
-  if (!r.ok) return res.status(502).json({ error: r.data?.errors?.[0]?.detail || 'فشل بدء المكالمة' });
+  if (!r.ok) {
+    const detail = r.data?.errors?.[0]?.detail || '';
+    if (/outbound (voice )?profile/i.test(detail))
+      return res.status(502).json({ error: 'إعداد Telnyx ناقص: اربط Outbound Voice Profile بتطبيق Call Control (قسم Outbound) وفعّل السعودية في الدول المسموحة.' });
+    return res.status(502).json({ error: detail || 'فشل بدء المكالمة' });
+  }
   const ccid = r.data?.data?.call_control_id;
   if (!ccid) return res.status(502).json({ error: 'ما رجّع Telnyx معرّف المكالمة' });
   callOwner.set(ccid, req.user.username);
