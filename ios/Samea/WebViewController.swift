@@ -1,18 +1,19 @@
 import UIKit
 import WebKit
+import AVFoundation
 
 // يغلّف موقع سمع داخل تطبيق آيفون: يحمّل الموقع، يمنح المايك، يفتح الروابط الخارجية (واتساب/سلة)
-final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDelegate {
+final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
 
     private let startURL = "https://samea.ipa-ahmad.com/"
     // إصدار التطبيق المثبّت — ارفعه مع كل بناء جديد (1.0 ← 1.1 ← 2.0)
     private let appVersion = "1.0"
     private var webView: WKWebView!
+    private let synthesizer = AVSpeechSynthesizer()
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        overrideUserInterfaceStyle = .dark
-        view.backgroundColor = UIColor(red: 0.043, green: 0.063, blue: 0.125, alpha: 1) // #0b1020
+        view.backgroundColor = .systemBackground
 
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
@@ -22,27 +23,65 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
         cfg.defaultWebpagePreferences = prefs
 
         // نبلّغ الموقع بإصدار التطبيق ومنصّته (يستخدمها نظام إجبار التحديث)
-        let js = "window.SameaApp = { version: '\(appVersion)', platform: 'ios' };"
+        let js = "window.SameaApp = { version: '\(appVersion)', platform: 'ios', nativeSpeech: true };"
         let script = WKUserScript(source: js, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         cfg.userContentController.addUserScript(script)
+        cfg.userContentController.add(self, name: "samea")
 
         webView = WKWebView(frame: .zero, configuration: cfg)
         webView.uiDelegate = self
         webView.navigationDelegate = self
         webView.allowsBackForwardNavigationGestures = true
         webView.scrollView.bounces = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
         webView.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(webView)
 
-        // نترك شريط الحالة (النوتش) فوق ونمدّ العرض لباقي الشاشة
+        // الصفحة تعالج المناطق الآمنة بنفسها (env(safe-area-inset-*)) فنمدّها لكامل الشاشة
         NSLayoutConstraint.activate([
-            webView.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor),
+            webView.topAnchor.constraint(equalTo: view.topAnchor),
             webView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             webView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             webView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
         load()
+    }
+
+    // جسر الويب ← التطبيق: نطق الرد داخل المكالمة (مثل «النطق المباشر» في iOS)
+    func userContentController(_ userContentController: WKUserContentController,
+                               didReceive message: WKScriptMessage) {
+        guard message.name == "samea", let body = message.body as? [String: Any],
+              let action = body["action"] as? String else { return }
+        switch action {
+        case "speakToCall":
+            if let text = body["text"] as? String, !text.isEmpty {
+                speak(text, lang: body["lang"] as? String ?? "ar-SA", intoCall: body["call"] as? Bool ?? true)
+            }
+        case "stopSpeaking":
+            synthesizer.stopSpeaking(at: .immediate)
+        default: break
+        }
+    }
+
+    private func speak(_ text: String, lang: String, intoCall: Bool) {
+        let session = AVAudioSession.sharedInstance()
+        try? session.setCategory(.playAndRecord, mode: .default,
+                                 options: [.allowBluetooth, .defaultToSpeaker, .mixWithOthers])
+        try? session.setActive(true)
+
+        synthesizer.stopSpeaking(at: .immediate)
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: lang)
+        utterance.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
+        if #available(iOS 18.2, *) {
+            // يرسل الصوت إلى الطرف الآخر في المكالمة (يتطلب تفعيله من إعدادات الآيفون)
+            synthesizer.mixToTelephonyUplink = intoCall
+        }
+        synthesizer.speak(utterance)
     }
 
     private func load() {
@@ -85,5 +124,15 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
     }
 
     // لو انقطع النت نحاول نعيد التحميل بسيطاً
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {}
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+        retryLoad()
+    }
+
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+        retryLoad()
+    }
+
+    private func retryLoad() {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in self?.load() }
+    }
 }
