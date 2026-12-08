@@ -57,6 +57,7 @@
       <button id="send" class="btn green" onclick="sendVoice()">🎤 إرسال صوت واتساب</button>
       <button id="play" onclick="play()">🔊</button>
     </div>
+    <button id="speakNow" class="btn sec" style="margin-top:10px" onclick="speakNow()">🔊 انطقها الآن بصوت الجهاز</button>
     <button id="sendText" class="btn sec" style="margin-top:10px" onclick="sendWA()">أو إرسال نص مكتوب بدل الصوت</button>
   </div>
 
@@ -156,6 +157,15 @@ async function sendVoice(){
     alert('تعذّر تجهيز الصوت. جرّب رسالة أقصر أو أعد المحاولة.');
   }
   btn.disabled=false; btn.textContent=old;
+}
+
+// نطق مباشر بصوت الجهاز (عبر التطبيق على iOS، وإلا المتصفح)
+function speakNow(){
+  const t=document.getElementById('txt').value.trim();
+  if(!t){ document.getElementById('txt').focus(); return; }
+  const h=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.samea;
+  if(h) h.postMessage({action:'speakToCall', text:t, lang:'ar-SA', call:false});
+  else if('speechSynthesis' in window){ const u=new SpeechSynthesisUtterance(t); u.lang='ar-SA'; speechSynthesis.cancel(); speechSynthesis.speak(u); }
 }
 
 // إرسال نص عبر واتساب

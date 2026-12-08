@@ -61,8 +61,7 @@
   #startBtn.live .d{display:none;}
   #callBtn{width:60px;border:1px solid var(--stroke);border-radius:18px;background:var(--card2);color:var(--text2);font-size:22px;}
   #callBtn.on{background:rgba(48,209,88,.16);color:#7ff0a3;border-color:#2e8f4f;}
-  #callReply{display:none;gap:8px;max-width:620px;margin:0 auto 10px;}
-  #callReply.on{display:flex;}
+  #callReply{display:flex;gap:8px;max-width:620px;margin:0 auto 10px;}
   #callReply input{flex:1;min-width:0;border:1px solid var(--stroke);border-radius:16px;background:var(--card2);color:var(--text);padding:14px;font-size:16px;}
   #callReply button{border:0;border-radius:16px;background:var(--green);color:#042;font-weight:800;padding:0 18px;font-size:15px;}
   .micnote{text-align:center;color:var(--text3);font-size:12px;line-height:1.7;margin-top:10px;}
@@ -111,7 +110,7 @@
 
   <div class="dock">
     <div id="callReply">
-      <input id="callReplyText" placeholder="اكتب ردك ليُنطق في المكالمة…" enterkeyhint="send">
+      <input id="callReplyText" placeholder="اكتب ردك لينطقه سمع…" enterkeyhint="send">
       <button onclick="sendCallReply()">🔊 انطق</button>
     </div>
     <div class="dockrow">
@@ -190,18 +189,22 @@ function changeLang(){
 function toggleCall(){
   callMode=!callMode;
   document.getElementById('callBtn').classList.toggle('on', callMode);
-  document.getElementById('callReply').classList.toggle('on', callMode);
   if(callMode) alert('وضع المكالمة:\n\n1) حط المكالمة على السماعة الخارجية 🔊\n2) للأفضل: شغّل سمع على جهاز ثاني بجانب جوال المكالمة\n3) اضغط «ابدأ الاستماع» 🎤\n4) اكتب ردك واضغط «انطق» ليسمعه الطرف الآخر');
   if(recording){ stop(); setTimeout(toggle, 300); }
 }
 
-// نطق الرد في المكالمة: عبر التطبيق على iOS، وإلا عبر المتصفح
+// الدخول من «اتصال عبر النص» يفعّل وضع المكالمة مباشرة
+if(new URLSearchParams(location.search).get('call')==='1'){
+  callMode=true; document.getElementById('callBtn').classList.add('on');
+}
+
+// نطق الرد (في المكالمة إن كان وضع المكالمة مفعّلاً): عبر التطبيق على iOS، وإلا عبر المتصفح
 function sendCallReply(){
   const inp=document.getElementById('callReplyText');
   const t=inp.value.trim(); if(!t) return;
   const l = lang==='en' ? 'en-US' : 'ar-SA';
   const h=window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.samea;
-  if(h) h.postMessage({action:'speakToCall', text:t, lang:l, call:true});
+  if(h) h.postMessage({action:'speakToCall', text:t, lang:l, call:callMode});
   else if('speechSynthesis' in window){ const u=new SpeechSynthesisUtterance(t); u.lang=l; speechSynthesis.cancel(); speechSynthesis.speak(u); }
   inp.value='';
 }
