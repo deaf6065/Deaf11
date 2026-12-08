@@ -7,7 +7,7 @@ final class WebViewController: UIViewController, WKUIDelegate, WKNavigationDeleg
 
     private let startURL = "https://samea.ipa-ahmad.com/"
     // إصدار التطبيق المثبّت — ارفعه مع كل بناء جديد (1.0 ← 1.1 ← 2.0)
-    private let appVersion = "1.0"
+    private let appVersion = "1.1"
     private var webView: WKWebView!
     private let synthesizer = AVSpeechSynthesizer()
 
